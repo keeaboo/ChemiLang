@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>KemiLang Lexer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;600&family=Nunito:wght@500;700;800&display=swap"
+    rel="stylesheet">
+  <style>
+    .logo {
+      height: 72px;
+      width: auto;
+      max-width: 100%;
+      object-fit: contain;
+      display: block;
+    }
+
+    h1 {
+      margin: 0;
+      line-height: 1;
+    }
+
+    :root {
+      --page: #FFF5ED;
+      --pageink: #3a1d00;
+      --bg: #eef3f6;
+      --panel: #FFFAF5;
+      --ink: #14212b;
+      --mute: #5b6b78;
+      --line: #d3dde4;
+      --accent: #DB8432;
+      --accent-ink: #fff;
+      --kw: #6a4fc2;
+      --id: #1f7a57;
+      --lit: #2b6cb0;
+      --op: #b45f06;
+      --del: #6b7780;
+      --chem: #c2185b;
+      --unit: #c77700;
+      --err: #c62828;
+      --com: #8a97a1;
+      box-sizing: border-box;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    @media (prefers-color-scheme:dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #0e1820;
+        --page: #0a1218;
+        --pageink: #e6eef4;
+        color-scheme: dark;
+        --panel: #15232e;
+        --ink: #e6eef4;
+        --mute: #8fa3b2;
+        --line: #27394a;
+        --accent: #DB8432;
+        --accent-ink: #0b1a22;
+        --kw: #a99bf0;
+        --id: #5fd4a0;
+        --lit: #7db7f2;
+        --op: #f2b35e;
+        --del: #9aa9b4;
+        --chem: #ff7aa8;
+        --unit: #ffc24d;
+        --err: #ff6b6b;
+        --com: #6f8190;
+      }
+    }
+
+    :root[data-theme="dark"] {
+      --bg: #0e1820;
+      --page: #0a1218;
+      --pageink: #e6eef4;
+      color-scheme: dark;
+      --panel: #15232e;
+      --ink: #e6eef4;
+      --mute: #8fa3b2;
+      --line: #27394a;
+      --accent: #DB8432;
+      --accent-ink: #0b1a22;
+      --kw: #a99bf0;
+      --id: #5fd4a0;
+      --lit: #7db7f2;
+      --op: #f2b35e;
+      --del: #9aa9b4;
+      --chem: #ff7aa8;
+      --unit: #ffc24d;
+      --err: #ff6b6b;
+      --com: #6f8190;
+    }
+
+    html {
+      height: 100%;
+      scroll-padding-top: env(safe-area-inset-top, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--page);
+      color: var(--ink);
+      font: 15px/1.5 "Nunito", system-ui, sans-serif;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0 0 auto;
+      height: env(safe-area-inset-top, 0px);
+      background: var(--page);
+      z-index: 10;
+    }
+
+    .wrap {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 20px 20px 40px;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    h1 {
+      margin: 0;
+      line-height: 1.2;
+      font-size: 26px;
+      color: var(--pageink);
+    }
+
+    .logo {
+      height: 72px;
+      width: auto;
+      display: block;
+      max-width: 100%;
+    }
+
+    header p {
+      margin: 0;
+      color: var(--pageink);
+      font-weight: 700;
+    }
+
+    button {
+      font: inherit;
+      cursor: pointer;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      color: var(--ink);
+      padding: 7px 14px;
+      border-radius: 8px;
+    }
+
+    button.pri {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-color: var(--accent);
+      font-weight: 700;
+    }
+
+    button:focus-visible,
+    textarea:focus-visible,
+    summary:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+      gap: 18px;
+    }
+
+    @media (max-width:900px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+    }
+
+    .editor {
+      display: flex;
+      height: 480px;
+      overflow: hidden;
+      font: 14px/24px "Geist Mono", ui-monospace, Consolas, monospace;
+      font-variant-ligatures: none;
+      letter-spacing: 0;
+    }
+
+    #gut {
+      padding: 14px 14px 34px 14px;
+      text-align: center;
+      color: var(--mute);
+      user-select: none;
+      overflow: hidden;
+      border-right: 1px solid var(--line);
+      min-width: 40px;
+      white-space: pre;
+      background: color-mix(in srgb, var(--ink) 4%, transparent);
+    }
+
+    #src {
+      flex: 1;
+      border: 0;
+      resize: none;
+      background: transparent;
+      color: var(--ink);
+      font: inherit;
+      letter-spacing: inherit;
+      padding: 14px 16px;
+      white-space: pre;
+      overflow: auto;
+      tab-size: 4;
+      outline: none;
+    }
+
+    .bar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+
+    #stat {
+      margin-left: auto;
+      color: var(--pageink);
+      font-weight: 700;
+    }
+
+    .pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 12px;
+    }
+
+    .pill {
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-size: 13px;
+      border-width: 1.5px;
+    }
+
+    .pill.f-f {
+      --c: var(--ink);
+    }
+
+    .pill.f-kw {
+      --c: var(--kw);
+    }
+
+    .pill.f-id {
+      --c: var(--id);
+    }
+
+    .pill.f-chem {
+      --c: var(--chem);
+    }
+
+    .pill.f-unit {
+      --c: var(--unit);
+    }
+
+    .pill.f-lit {
+      --c: var(--lit);
+    }
+
+    .pill.f-op {
+      --c: var(--op);
+    }
+
+    .pill.f-del {
+      --c: var(--del);
+    }
+
+    .pill.f-err {
+      --c: var(--err);
+    }
+
+    .pill[aria-pressed="true"] {
+      background: var(--c);
+      border-color: var(--c);
+      color: var(--accent-ink);
+    }
+
+    .pill.f-f[aria-pressed="true"] {
+      color: var(--bg);
+    }
+
+    .tw {
+      margin-top: 12px;
+      max-height: 340px;
+      overflow: auto;
+    }
+
+    .rs {
+      padding: 5px 10px;
+    }
+
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      font: 13px "Geist Mono", monospace;
+    }
+
+    th {
+      position: sticky;
+      top: 0;
+      background: var(--panel);
+      text-align: left;
+      color: var(--mute);
+      font: 600 12px "Nunito";
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    td {
+      padding: 5px 10px;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+    }
+
+    tbody tr {
+      cursor: pointer;
+    }
+
+    tbody tr:hover {
+      background: color-mix(in srgb, var(--accent) 10%, transparent);
+    }
+
+    td.lx sub {
+      font-size: .75em;
+    }
+
+    .t {
+      font-weight: 600;
+    }
+
+    .det {
+      color: var(--mute);
+      font-family: "Nunito";
+      font-size: 13px;
+      white-space: normal;
+    }
+
+    .KEYWORD,
+    .BUILTIN,
+    .PROPERTY,
+    .NOISE_WORD {
+      color: var(--kw);
+    }
+
+    .IDENTIFIER {
+      color: var(--id);
+    }
+
+    .NUMBER,
+    .STRING,
+    .BOOLEAN {
+      color: var(--lit);
+    }
+
+    .ELEMENT,
+    .FORMULA,
+    .COEFFICIENT {
+      color: var(--chem);
+    }
+
+    .UNIT {
+      color: var(--unit);
+    }
+
+    .OP {
+      color: var(--op);
+    }
+
+    .DEL {
+      color: var(--del);
+    }
+
+    .COM {
+      color: var(--com);
+    }
+
+    .ERROR {
+      color: var(--err);
+    }
+
+    .pill.f-kw {
+      border-color: var(--kw);
+    }
+
+    .pill.f-id {
+      border-color: var(--id);
+    }
+
+    .pill.f-lit {
+      border-color: var(--lit);
+    }
+
+    .pill.f-chem {
+      border-color: var(--chem);
+    }
+
+    .pill.f-unit {
+      border-color: var(--unit);
+    }
+
+    .pill.f-op {
+      border-color: var(--op);
+    }
+
+    .pill.f-del {
+      border-color: var(--del);
+    }
+
+    .pill.f-err {
+      border-color: var(--err);
+    }
+
+    details {
+      margin-top: 12px;
+      padding: 10px 14px;
+    }
+
+    summary {
+      cursor: pointer;
+      font-weight: 700;
+    }
+
+    pre {
+      margin: 10px 0 0;
+      font: 12px/1.5 "Geist Mono", monospace;
+      max-height: 240px;
+      overflow: auto;
+      white-space: pre-wrap;
+    }
+
+    .e {
+      margin: 6px 0;
+      color: var(--err);
+    }
+
+    .e b {
+      font-family: "Geist Mono", monospace;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+
+    <header>
+      <div>
+        <h1>
+          <img src="{{ url_for('static', filename='kemilang_logo.png') }}" alt="KemiLang Logo" class="logo">
+        </h1>
+      </div>
+      <button id="theme" aria-label="Switch light or dark theme">Theme</button>
+    </header>
+
+    <div class="grid">
+
+      <!-- left column: source editor -->
+      <section>
+        <div class="card editor">
+          <div id="gut">1</div>
+          <textarea id="src" spellcheck="false" aria-label="KemiLang source"></textarea>
+        </div>
+        <div class="bar">
+          <button class="pri" id="go">Analyze</button>
+          <button id="demo">Load demo</button>
+          <button id="bad">Load error demo</button>
+          <button id="clr">Clear</button>
+          <span id="stat"></span>
+        </div>
+      </section>
+
+      <!-- right column: results -->
+      <section>
+        <div class="card rs">
+          <div class="pills" id="pills" role="group" aria-label="Filter tokens by category"></div>
+
+          <div class="card tw">
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Line</th>
+                  <th>Col</th>
+                  <th>Lexeme</th>
+                  <th>Token</th>
+                  <th>Details</th>
+                </tr>
+              </thead>
+              <tbody id="rows"></tbody>
+            </table>
+          </div>
+
+          <details class="card" id="errs">
+            <summary id="esum">Errors (0)</summary>
+            <div id="elist"></div>
+          </details>
+
+          <details class="card">
+            <summary>Plain text output</summary>
+            <pre id="plain"></pre>
+          </details>
+        </div>
+      </section>
+
+    </div>
+  </div>
+
+  <script>
+
+    // All lexical recognition now happens in Python (kemilang_lexer.py).
+    // This page only collects source, displays tokens, and handles interactions.
+
+    // ---------- user interface ----------
+    const DEMO = `# KemiLang demo
+number trials = 3;
+mass sample_mass = 36 g;
+conc solution = 0.5 mol/L;
+temp t1 = 298.15 K;
+temp t2 = 25 °C;
+
+element cobalt = Co;
+compound carbon_monoxide = CO;
+compound water = H2O;
+compound salt = NaCl;
+compound lime = Ca(OH)2;
+compound fertilizer = (NH4)2SO4;
+
+sample water_sample {
+    formula = H2O;
+    mass = 9 g;
+    volume = 9 mL;
+}
+
+#* block comment:
+   validates and balances the reaction *#
+   
+react water_form = 2H2 + O2 yield 2H2O;
+bal water_form into balanced_water;
+convert 500 mL to L into liquid_volume;
+calc ratio = 36 g / 18 g/mol;
+
+show mass(water_sample);
+show atoms(water);
+show "Mass in grams";
+
+mass total = 0 g;
+
+repeat {
+    increase total by 5 g;
+} until (total >= 15 g);
+
+when (total > 10 g && !(total == 0 g)) {
+    show total;
+}
+
+otherwise {
+    show check(water_form); 
+}
+`;
+
+    const BADDEMO = `mass m = 36g;
+compound a = h2o;
+compound b = Xy2;
+
+react r = 0H2 + O2 yield H2O;
+
+number g = 3;
+compound d = Ca(OH;
+temp t = 25°C;
+mass m2 = 36 G;
+temp t2 = 25 °F;
+compound u = H₂O;
+
+react w = H2 + O2 => H2O;
+
+compound v = H2O
+show v;
+show a & b;
+
+x += 1;
+
+show \u201chi\u201d;
+show .5;
+
+#* never closed
+`;
+
+    const CATS = { f: ["All", null], kw: ["Keywords", ["KEYWORD", "BUILTIN", "PROPERTY", "NOISE_WORD"]], id: ["Identifiers", ["IDENTIFIER"]], chem: ["Chemistry", ["ELEMENT", "FORMULA", "COEFFICIENT"]], unit: ["Units", ["UNIT"]], lit: ["Literals", ["NUMBER", "STRING", "BOOLEAN"]], op: ["Operators", ["ADD", "SUB", "MUL", "DIV", "MOD", "POW", "ASSIGN", "LT", "GT", "NOT", "EQ", "NEQ", "LE", "GE", "AND", "OR", "INCREMENT", "DECREMENT"]], del: ["Delimiters", ["SEMICOLON", "LPAREN", "RPAREN", "LBRACE", "RBRACE", "LBRACKET", "RBRACKET", "COMMA"]], err: ["Errors", ["ERROR"]] };
+    const cls = t => t.endsWith("COMMENT") ? "COM" : CATS.op[1].includes(t) ? "OP" : CATS.del[1].includes(t) ? "DEL" : t;
+    const $ = id => document.getElementById(id);
+    const esc = s => s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+    const q = s => s.replace(/'([^']*)'/g, "‘$1’");
+    const sub = t => esc(t).replace(/(\d+)/g, "<sub>$1</sub>");
+    let toks = [], errs = [], ncom = 0, filt = "f";
+    function details(t) {
+      const a = t.attrs, p = [];
+      if (t.type == "FORMULA") p.push("atoms: " + Object.entries(a.atoms).map(([k, v]) => k + ":" + v).join(" "));
+      else if (t.type == "UNIT") p.push(`${a.name} [${a.quantity}]`);
+      else if (t.type == "ELEMENT") p.push("element");
+      else if (a.value !== undefined) p.push("value=" + a.value);
+      else if (t.type == "ERROR") p.push(a.message);
+      for (const k of ["case_note", "note", "warning"]) if (a[k]) p.push((k == "warning" ? "! " : "") + a[k]);
+      return q(p.join(" | "))
+    }
+
+    function draw() {
+      const list = toks.filter(t => !CATS[filt][1] || CATS[filt][1].includes(t.type));
+      $("rows").innerHTML = list.map(t => `<tr data-p="${t.pos}" data-l="${t.lexeme.length}"><td>${toks.indexOf(t) + 1}</td><td>${t.line}</td><td>${t.col}</td><td class="lx ${cls(t.type)}">${t.type == "FORMULA" ? sub(t.lexeme) : esc(t.lexeme.length > 24 ? t.lexeme.slice(0, 22) + "…" : t.lexeme).replace(/\n/g, "↵")}</td><td class="t ${cls(t.type)}">${t.type}</td><td class="det">${esc(details(t))}</td></tr>`).join("");
+
+    }
+
+    async function analyze() {
+      const button = $("go");
+      button.disabled = true;
+      $("stat").textContent = "Analyzing with Python...";
+      try {
+        const response = await fetch("/api/analyze", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ source: $("src").value })
+        });
+        const r = await response.json();
+        if (!response.ok) throw new Error(r.error || "Analysis failed");
+        toks = r.tokens.filter(t => t.type !== "EOF");
+        errs = r.errors;
+      } catch (error) {
+        toks = [];
+        errs = [];
+        $("stat").textContent = "Cannot reach Python backend";
+        $("esum").textContent = "Connection error";
+        $("errs").open = true;
+        $("elist").textContent = error.message + ". Run python app.py and open http://127.0.0.1:5000/";
+        $("pills").innerHTML = "";
+        $("rows").innerHTML = "";
+        $("plain").textContent = "";
+        return;
+      } finally {
+        button.disabled = false;
+      }
+
+      const cnt = k => CATS[k][1] ? toks.filter(t => CATS[k][1].includes(t.type)).length : toks.length;
+      $("pills").innerHTML = Object.keys(CATS).map(k => `<button class="pill f-${k}" data-k="${k}" aria-pressed="${k == filt}">${CATS[k][0]} (${cnt(k)})</button>`).join("");
+      $("stat").textContent = `${toks.length} tokens emitted`;
+      $("esum").textContent = `Errors (${errs.length})`;
+      $("errs").open = errs.length > 0;
+      $("elist").innerHTML = errs.length ? errs.map(e => `<div class="e"><b>line ${e.line}, col ${e.col}</b> ${esc(q(e.attrs.message))}</div>`).join("") : "<p>No lexical errors.</p>";
+      $("plain").textContent = toks.map(t => `${t.line}:${t.col}\t${t.type}\t${t.lexeme.replace(/\n/g, "\\n")}`).join("\n");
+      draw()
+    }
+
+    function gutter() {
+      const n = $("src").value.split("\n").length;
+      $("gut").textContent = Array.from({ length: n }, (_, i) => i + 1).join("\n")
+    }
+
+    function load(s) {
+      $("src").value = s;
+      filt = "f";
+      gutter();
+      analyze()
+    }
+
+    $("go").onclick = analyze;
+    $("demo").onclick = () => load(DEMO);
+    $("bad").onclick = () => load(BADDEMO);
+    $("clr").onclick = () => load("");
+    $("src").oninput = gutter;
+    $("src").onscroll = () => {
+      $("gut").scrollTop = $("src").scrollTop
+    };
+    $("pills").onclick = e => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      filt = b.dataset.k;
+      [...$("pills").children].forEach(x => x.setAttribute("aria-pressed", x == b));
+      draw()
+    };
+    $("rows").onclick = e => {
+      const r = e.target.closest("tr");
+      if (!r) return;
+      const s = $("src");
+      s.focus();
+      s.setSelectionRange(+r.dataset.p, +r.dataset.p + +r.dataset.l)
+    };
+    $("theme").onclick = () => {
+      const d = document.documentElement, dark = d.dataset.theme ? d.dataset.theme == "dark" : matchMedia("(prefers-color-scheme:dark)").matches;
+      d.dataset.theme = dark ? "light" : "dark"
+    };
+    load(DEMO);
+  </script>
+</body>
+
+</html>
