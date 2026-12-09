@@ -199,7 +199,7 @@ SYMBOL_TOKEN = {
     "LT": "LT_RELOP", "GT": "GT_RELOP", "LE": "LE_RELOP", "GE": "GE_RELOP",
     "EQ": "EQ_RELOP", "NEQ": "NEQ_RELOP",
     "NOT": "NOT_LOGOP", "AND": "AND_LOGOP", "OR": "OR_LOGOP",
-    "SEMICOL": "SEMICOL_DL", "LPAREN": "LPAREN_DL", "RPAREN": "RPAREN_DL", 
+    "SEMICOL": "SEMICOL_DL", "LPAREN": "LPAREN_DL", "RPAREN": "RPAREN_DL",
     "LBRACE": "LBRACE_DL", "RBRACE": "RBRACE_DL", "LBRACK": "LBRACK_DL", "RBRACK": "RBRACK_DL", "COMMA": "COMMA_DL",
     "STRING": "STR_LIT", "ELEMENT": "ELEM_LIT", "FORMULA": "FORML_LIT",
     "COEFFICIENT": "COEFF_LIT", "IDENTIFIER": "ID",
@@ -305,7 +305,7 @@ def valid_formula(text):
 class Token:
     def __init__(self, type_, lexeme, line, col, attrs=None, pos=0, end_line=0, end_col=0, group=None):
         self.type = type_                 # specific type, e.g. SEMICOL_DL, G_UNIT
-        self.group = group or type_       # coarse internal category, e.g. UNIT, KEYWORD
+        self.group = group or type_       # coarse internal category, e.g. SEMICOL, UNIT, KEYWORD
         self.lexeme = lexeme
         self.line = line
         self.col = col
@@ -323,6 +323,9 @@ class Token:
 
 
 #LEXER
+# NOTE: all state-tracking logic inside Lexer compares tok.group (the coarse category,
+# e.g. "SEMICOL", "UNIT", "KEYWORD"). tok.type (e.g. "SEMICOL_DL", "G_UNIT") is only for
+# output and tests. Mixing the two silently breaks the checks.
 class Lexer:
     def __init__(self, source):
         if source.startswith("\ufeff"):
@@ -405,7 +408,7 @@ class Lexer:
         self.i = end
 
     def _update_state(self, tok):
-        t = tok.group
+        t = tok.group                      # coarse group, NOT tok.type
         if (t == "KEYWORD" and self.ctx and tok.lexeme in STMT_KEYWORDS
                 and tok.lexeme != "yield"):
             self.stmt_kind, self.stmt_count = None, 0
@@ -416,14 +419,14 @@ class Lexer:
         if is_decl_kw:
             self.decl_kind = tok.lexeme
 
-        if t in ("SEMICOL_DL", "LBRACE_DL", "RBRACE_DL"):
+        if t in ("SEMICOL", "LBRACE", "RBRACE"):
             self.stmt_kind, self.stmt_count = None, 0
             self.ctx, self.pending_prop = None, None
-            if t == "LBRACE_DL":
+            if t == "LBRACE":
                 self.depth += 1
                 if self.sample_pending:
                     self.in_sample, self.sample_depth, self.sample_pending = True, self.depth, False
-            elif t == "RBRACE_DL":
+            elif t == "RBRACE":
                 if self.in_sample and self.depth == self.sample_depth:
                     self.in_sample = False
                 self.depth = max(0, self.depth - 1)
@@ -620,8 +623,8 @@ class Lexer:
 
         ctx = self.ctx
 
-        #identifiers
-        if word in self.declared and ctx not in ("decl", "react"):
+        #identifiers (declared names are identifiers everywhere except inside a react equation)
+        if word in self.declared and ctx != "react":
             self.add("IDENTIFIER", word, i)
             self.i = end
             return
@@ -991,10 +994,22 @@ def run_selftest():
           ["FORML_PROP", "ASSIGN_OP"])
     check("declared name stays identifier",
           _kinds("element Co2x = Co; show Co2x;")[-2], ("ID", "Co2x"))
+    check("declared var inside decl ctx",
+          _kinds("element c = Co; compound x = c;")[-2], ("ID", "c"))
     check("undeclared formula in expression", _kinds("show atoms(H2O);")[3], ("FORML_LIT", "H2O"))
     check("Total is an identifier", _kinds("show Total;")[1], ("ID", "Total"))
     check("keywords are case-sensitive", _kinds("Mass")[0], ("ID", "Mass"))
     check("noise word", _kinds("goto 45;")[0], ("GOTO_NOISE", "goto"))
+
+    #state is reset after ';' (statements after the first one must behave like the first)
+    check("react ctx on a later statement",
+          _kinds("number a = 1; react r = 2H2 yield H2O;")[8], ("COEFF_LIT", "2"))
+    check("leading group on a later statement",
+          _kinds("number a = 1; compound f = (NH4)2SO4;")[8], ("FORML_LIT", "(NH4)2SO4"))
+    check("sample block on a later statement",
+          [t[0] for t in _kinds("number a = 1; sample s { mass = 9 g; }")][8:10], ["MASS_PROP", "ASSIGN_OP"])
+    check("react after a closed block",
+          _kinds("sample s { mass = 9 g; } react r = 2H2 yield H2O;")[-5][0], "COEFF_LIT")
 
     #shortened keywords with noise suffixes
     check("temperature = temp + noise", _kinds("temperature t = 300 K;")[:3],
