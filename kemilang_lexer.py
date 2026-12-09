@@ -179,9 +179,6 @@ KEYWORD_TOKEN = {
     "to": "TO_CONN", "into": "INTO_CONN", "by": "BY_CONN",
 }
 
-SHORT_FORMS = {"volume": "vol", "concentration": "conc", "temperature": "temp",
-               "calculate": "calc", "balance": "bal"}
-
 BUILTIN_TOKEN = {
     "mass": "MASS_FUNC", "volume": "VOL_FUNC", "formula": "FORML_FUNC",
     "atoms": "ATOMS_FUNC", "molar_mass": "MOLMASS_FUNC", "check": "CHECK_FUNC",
@@ -395,7 +392,7 @@ class Lexer:
         tok = Token(specific_type(type_, lexeme), lexeme, line, col, attrs, start,
                     end_line, end_col, group=type_)
         self.tokens.append(tok)
-        if type_ in ("LINE_COMMENT", "BLOCK_COMMENT") or attrs.get("suffix"):
+        if type_ in ("LINE_COMMENT", "BLOCK_COMMENT"):
             return tok
         self.sig.append(tok)
         self._update_state(tok)
@@ -633,13 +630,7 @@ class Lexer:
         kind = self.classify_reserved(word, end)
         if kind:
             tok_type, attrs = kind
-            short = SHORT_FORMS.get(word)
-            if tok_type == "KEYWORD" and short:
-                #temperature -> temp + erature (noise)
-                self.add("KEYWORD", short, i, long_form=word)
-                self.add("NOISE_WORD", word[len(short):], i + len(short), suffix=True)
-            else:
-                self.add(tok_type, word, i, **attrs)
+            self.add(tok_type, word, i, **attrs)     # temp / temperature -> same token type
             self.i = end
             return
 
@@ -823,9 +814,9 @@ def fmt_attrs(tok):
         parts.append(f"value={a['value']!r}")
     elif tok.group == "ERROR":
         parts.append(a["message"])
-    for k in ("long_form", "case_note", "note", "warning"):
+    for k in ("case_note", "note", "warning"):
         if k in a:
-            parts.append(("! " if k == "warning" else "") + (f"long form '{a[k]}'" if k == "long_form" else a[k]))
+            parts.append(("! " if k == "warning" else "") + a[k])
     return " | ".join(parts)
 
 
@@ -1011,20 +1002,21 @@ def run_selftest():
     check("react after a closed block",
           _kinds("sample s { mass = 9 g; } react r = 2H2 yield H2O;")[-5][0], "COEFF_LIT")
 
-    #shortened keywords with noise suffixes
-    check("temperature = temp + noise", _kinds("temperature t = 300 K;")[:3],
-          [("TEMP_DECL", "temp"), ("ERATURE_NOISE", "erature"), ("ID", "t")])
-    check("calculate = calc + noise", _kinds("calculate x = 1;")[:2],
-          [("CALC_STMT", "calc"), ("ULATE_NOISE", "ulate")])
-    check("balance = bal + noise", _kinds("balance r into b;")[:2],
-          [("BAL_CHEMOP", "bal"), ("ANCE_NOISE", "ance")])
-    check("concentration = conc + noise", _kinds("concentration c = 1 mol/L;")[:2],
-          [("CONC_DECL", "conc"), ("ENTRATION_NOISE", "entration")])
-    check("volume decl splits", _kinds("volume v = 1 L;")[:2], [("VOL_DECL", "vol"), ("UME_NOISE", "ume")])
+    #long and short forms are the same token (no noise-word split)
+    check("temp / temperature share a type",
+          (_kinds("temp t = 1 K;")[0][0], _kinds("temperature t = 1 K;")[0][0]), ("TEMP_DECL", "TEMP_DECL"))
+    check("temperature is one token", _kinds("temperature t = 300 K;")[:2],
+          [("TEMP_DECL", "temperature"), ("ID", "t")])
+    check("calculate is one token", _kinds("calculate x = 1;")[:2], [("CALC_STMT", "calculate"), ("ID", "x")])
+    check("balance is one token", _kinds("balance r into b;")[:2], [("BAL_CHEMOP", "balance"), ("ID", "r")])
+    check("concentration is one token", _kinds("concentration c = 1 mol/L;")[:2],
+          [("CONC_DECL", "concentration"), ("ID", "c")])
+    check("volume decl is one token", _kinds("volume v = 1 L;")[:2], [("VOL_DECL", "volume"), ("ID", "v")])
+    check("short forms still work", [_kinds(k + " x = 1;")[0][0] for k in ("vol", "conc", "temp", "calc", "bal")],
+          ["VOL_DECL", "CONC_DECL", "TEMP_DECL", "CALC_STMT", "BAL_CHEMOP"])
+    check("no stray noise tokens", [t.type for t in tokenize(DEMO_OK).tokens if t.type.endswith("_NOISE")], [])
     check("volume( stays a function", _kinds("show volume(x);")[1], ("VOL_FUNC", "volume"))
     check("volume property stays whole", _kinds("sample s { volume = 9 mL; }")[3], ("VOL_PROP", "volume"))
-    check("noise suffix dropped by parser",
-          [t.type for t in tokenize("temperature t = 1 K;").parser_stream()][:2], ["TEMP_DECL", "ID"])
     check("tempx is an identifier", _kinds("tempx;")[0], ("ID", "tempx"))
 
     #comments / operators
@@ -1084,7 +1076,7 @@ def run_selftest():
           [("ID", "Abc"), ("ID", "abc"), ("ID", "Abc")])
     check("every keyword is its specific type",
           [k for k in sorted(KEYWORDS)
-           if _kinds(k)[0] != (KEYWORD_TOKEN[SHORT_FORMS.get(k, k)], SHORT_FORMS.get(k, k))], [])
+           if _kinds(k)[0] != (KEYWORD_TOKEN[k], k)], [])
     check("every builtin before '(' is its *_FUNC",
           [b for b in sorted(BUILTINS) if _kinds(b + "(")[0] != (BUILTIN_TOKEN[b], b)], [])
     later = "experiment equation eqb pathway reactive inert volatile flask tank isolate expose buffer seal purge partition synth decomp burn swap dswap neutr precip".split()
