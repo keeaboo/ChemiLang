@@ -40,7 +40,7 @@ KEYWORDS = DECL_TYPES | {
 #built-in functions
 BUILTINS = {"mass", "volume", "formula", "atoms", "molar_mass", "check",
             "roundup", "rounddown"}
-            
+
 NOISE_WORDS = {"goto"}
 BOOLEANS = {"true", "false"}
 PROPERTY_NAMES = {"formula", "mass", "volume", "mole", "concentration", "temperature"}
@@ -53,11 +53,11 @@ UNIT_INFO = {
     "mol": ("Mole", "amount of substance"),
     "mol/L": ("Molar concentration", "concentration"),
     "g/mol": ("Molar mass", "molar mass"),
-    "K": ("Kelvin", "temperature"), "°C": ("Degree Celsius", "temperature"),
+    "K": ("Kelvin", "temperature"), "Cel": ("Degree Celsius", "temperature"), "Fah": ("Degree Fahrenheit", "temperature"),
     "kPa": ("Kilopascal", "pressure"),
 }
-UNIT_WORDS = {"g", "kg", "mg", "mL", "L", "mol", "K", "kPa"}
-UNIT_SPELLINGS = ("g/mol", "mol/L", "kPa", "kg", "mg", "mL", "mol", "K", "L", "g")
+UNIT_WORDS = {"g", "kg", "mg", "mL", "L", "mol", "K", "kPa", "Cel", "Fah"}
+UNIT_SPELLINGS = ("g/mol", "mol/L", "kPa", "kg", "mg", "mL", "mol", "Cel", "Fah", "K", "L", "g")
 
 
 def is_digit(c):
@@ -104,27 +104,6 @@ def is_two_uppercase(text):
     return len(text) == 2 and "A" <= text[0] <= "Z" and "A" <= text[1] <= "Z"
 
 
-def is_scientific_number(text):
-    i, n = 0, len(text)
-    while i < n and is_digit(text[i]):
-        i += 1
-    if i == 0:
-        return False
-    if i < n and text[i] == ".":
-        i += 1
-        start = i
-        while i < n and is_digit(text[i]):
-            i += 1
-        if i == start:
-            return False
-    if i >= n or text[i] not in "eE":
-        return False
-    i += 1
-    start = i
-    while i < n and is_digit(text[i]):
-        i += 1
-    return i > start and i == n
-
 UNIT_ALIASES = {
     "g": "g", "gram": "g", "grams": "g", "gm": "g",
     "kg": "kg", "kilogram": "kg", "kilograms": "kg",
@@ -133,7 +112,8 @@ UNIT_ALIASES = {
     "l": "L", "litre": "L", "liter": "L", "litres": "L", "liters": "L",
     "mol": "mol", "mole": "mol", "moles": "mol",
     "k": "K", "kelvin": "K",
-    "kpa": "kPa", "celsius": "°C",
+    "kpa": "kPa",
+    "cel": "Cel", "celsius": "Cel", "fah": "Fah", "fahrenheit": "Fah",
 }
 SUBSCRIPTS = "₀₁₂₃₄₅₆₇₈₉"
 STMT_KEYWORDS = DECL_TYPES | {"sample", "show", "calc", "calculate", "set", "increase", "decrease",
@@ -164,6 +144,7 @@ QUOTE_HINTS = {
     "\u201c": f"curly double quote (pasted from a document?): {_DQ}",
     "\u201d": f"curly double quote (pasted from a document?): {_DQ}",
     "\u00a0": "non-breaking space U+00A0 (pasted from a web page or document?): replace it with a normal space",
+    "°": "the degree sign is not used: write 'Cel' or 'Fah' (e.g. 25 Cel)",
 }
 
 MAX_IDENTIFIER = 30
@@ -171,8 +152,81 @@ MAX_IDENTIFIER = 30
 TWO_CHAR = {"==": "EQ", "!=": "NEQ", "<=": "LE", ">=": "GE", "&&": "AND", "||": "OR"}
 ONE_CHAR = {"+": "ADD", "-": "SUB", "*": "MUL", "/": "DIV", "%": "MOD", "^": "POW",
             "=": "ASSIGN", "<": "LT", ">": "GT", "!": "NOT",
-            ";": "SEMICOL_DELIM", "(": "LPAREN", ")": "RPAREN", "{": "LBRACE_DELIM",
-            "}": "RBRACE_DELIM", "[": "LBRACK_DELIM", "]": "RBRACK_DELIM", ",": "COMMA_DELIM"}
+            ";": "SEMICOL", "(": "LPAREN", ")": "RPAREN", "{": "LBRACE",
+            "}": "RBRACE", "[": "LBRACK", "]": "RBRACK", ",": "COMMA"}
+
+UNIT_TOKEN = {
+    "g": "G_UNIT", "kg": "KG_UNIT", "mg": "MG_UNIT",
+    "mL": "ML_UNIT", "L": "L_UNIT", "mol": "MOL_UNIT",
+    "mol/L": "MOLPERL_UNIT", "g/mol": "GPERMOL_UNIT",
+    "K": "K_UNIT", "Cel": "CEL_UNIT", "Fah": "FAH_UNIT", "kPa": "KPA_UNIT",
+}
+
+KEYWORD_TOKEN = {
+    "number": "NUM_DECL", "mass": "MASS_DECL",
+    "vol": "VOL_DECL", "volume": "VOL_DECL", "mole": "MOLE_DECL",
+    "conc": "CONC_DECL", "concentration": "CONC_DECL",
+    "temp": "TEMP_DECL", "temperature": "TEMP_DECL",
+    "element": "ELEM_DECL", "compound": "COMP_DECL",
+    "boolean": "BOOL_DECL", "sample": "SAMPLE_DECL",
+    "show": "SHOW_IO",
+    "calc": "CALC_STMT", "calculate": "CALC_STMT", "set": "SET_STMT",
+    "increase": "INC_STMT", "decrease": "DEC_STMT", "scale": "SCALE_STMT",
+    "when": "WHEN_COND", "otherwise": "OTHWS_COND",
+    "repeat": "REP_LOOP", "until": "UNT_LOOP",
+    "react": "REACT_CHEMOP", "yield": "YIELD_CHEMOP",
+    "bal": "BAL_CHEMOP", "balance": "BAL_CHEMOP", "convert": "CONV_CHEMOP",
+    "to": "TO_CONN", "into": "INTO_CONN", "by": "BY_CONN",
+}
+
+SHORT_FORMS = {"volume": "vol", "concentration": "conc", "temperature": "temp",
+               "calculate": "calc", "balance": "bal"}
+
+BUILTIN_TOKEN = {
+    "mass": "MASS_FUNC", "volume": "VOL_FUNC", "formula": "FORML_FUNC",
+    "atoms": "ATOMS_FUNC", "molar_mass": "MOLMASS_FUNC", "check": "CHECK_FUNC",
+    "roundup": "RNDUP_FUNC", "rounddown": "RNDDOWN_FUNC",
+}
+
+PROPERTY_TOKEN = {
+    "formula": "FORML_PROP", "mass": "MASS_PROP", "volume": "VOL_PROP",
+    "mole": "MOLE_PROP", "concentration": "CONC_PROP", "temperature": "TEMP_PROP",
+}
+
+SYMBOL_TOKEN = {
+    "ADD": "ADD_OP", "SUB": "SUB_OP", "MUL": "MUL_OP", "DIV": "DIV_OP",
+    "MOD": "MOD_OP", "POW": "POW_OP", "ASSIGN": "ASSIGN_OP",
+    "LT": "LT_RELOP", "GT": "GT_RELOP", "LE": "LE_RELOP", "GE": "GE_RELOP",
+    "EQ": "EQ_RELOP", "NEQ": "NEQ_RELOP",
+    "NOT": "NOT_LOGOP", "AND": "AND_LOGOP", "OR": "OR_LOGOP",
+    "SEMICOL": "SEMICOL_DL", "LPAREN": "LPAREN_DL", "RPAREN": "RPAREN_DL", 
+    "LBRACE": "LBRACE_DL", "RBRACE": "RBRACE_DL", "LBRACK": "LBRACK_DL", "RBRACK": "RBRACK_DL", "COMMA": "COMMA_DL",
+    "STRING": "STR_LIT", "ELEMENT": "ELEM_LIT", "FORMULA": "FORML_LIT",
+    "COEFFICIENT": "COEFF_LIT", "IDENTIFIER": "ID",
+    "LINE_COMMENT": "LINE_CMT", "BLOCK_COMMENT": "BLOCK_CMT",
+}
+
+
+def specific_type(group, lexeme):
+    """Map an internal token group to its specific NAME_CATEGORY type."""
+    if group == "KEYWORD":
+        return KEYWORD_TOKEN[lexeme]
+    if group == "BUILTIN":
+        return BUILTIN_TOKEN[lexeme]
+    if group == "PROPERTY":
+        return PROPERTY_TOKEN[lexeme]
+    if group == "UNIT":
+        return UNIT_TOKEN[lexeme]
+    if group == "BOOLEAN":
+        return "BOOL_LIT"
+    if group == "NUMBER":
+        if "e" in lexeme or "E" in lexeme:
+            return "SCI_LIT"
+        return "FLOAT_LIT" if "." in lexeme else "INT_LIT"
+    if group == "NOISE_WORD":
+        return lexeme.upper() + "_NOISE"
+    return SYMBOL_TOKEN.get(group, group)
+
 
 #CHEMICAL FORMULA
 class FormulaError(Exception):
@@ -249,8 +303,9 @@ def valid_formula(text):
 
 #TOKENS
 class Token:
-    def __init__(self, type_, lexeme, line, col, attrs=None, pos=0, end_line=0, end_col=0):
-        self.type = type_
+    def __init__(self, type_, lexeme, line, col, attrs=None, pos=0, end_line=0, end_col=0, group=None):
+        self.type = type_                 # specific type, e.g. SEMICOL_DL, G_UNIT
+        self.group = group or type_       # coarse internal category, e.g. UNIT, KEYWORD
         self.lexeme = lexeme
         self.line = line
         self.col = col
@@ -260,7 +315,7 @@ class Token:
         self.end_col = end_col
 
     def to_dict(self):
-        return {"type": self.type, "lexeme": self.lexeme,
+        return {"type": self.type, "group": self.group, "lexeme": self.lexeme,
                 "value": self.attrs.get("value", self.lexeme),
                 "line": self.line, "col": self.col,
                 "end_line": self.end_line, "end_col": self.end_col, "pos": self.pos,
@@ -309,8 +364,8 @@ class Lexer:
         prev = self.sig[-1] if self.sig else None
         if prev is None:
             return False
-        return (prev.type in ("ASSIGN", "ADD", "COEFFICIENT")
-                or (prev.type == "KEYWORD" and prev.lexeme == "yield"))
+        return (prev.group in ("ASSIGN", "ADD", "COEFFICIENT")
+                or (prev.group == "KEYWORD" and prev.lexeme == "yield"))
 
     def peek_nonspace(self, pos):
         n = len(self.src)
@@ -325,18 +380,19 @@ class Lexer:
         return self.src[pos:pos + 2]
 
     def parser_stream(self):
-        return [t for t in self.tokens if not t.type.endswith("COMMENT") and t.type != "NOISE_WORD"]
+        return [t for t in self.tokens if not t.group.endswith("COMMENT") and t.group != "NOISE_WORD"]
 
     @staticmethod
     def generic_illegal(ch):
-        return not (ch.isspace() or ch.isalnum() or ch in ONE_CHAR or ch in "\"#°&|._" or ch in QUOTE_HINTS)
+        return not (ch.isspace() or ch.isalnum() or ch in ONE_CHAR or ch in "\"#&|._" or ch in QUOTE_HINTS)
 
     def add(self, type_, lexeme, start, **attrs):
         line, col = self.linecol(start)
         end_line, end_col = self.linecol(start + len(lexeme))
-        tok = Token(type_, lexeme, line, col, attrs, start, end_line, end_col)
+        tok = Token(specific_type(type_, lexeme), lexeme, line, col, attrs, start,
+                    end_line, end_col, group=type_)
         self.tokens.append(tok)
-        if type_ in ("LINE_COMMENT", "BLOCK_COMMENT"):
+        if type_ in ("LINE_COMMENT", "BLOCK_COMMENT") or attrs.get("suffix"):
             return tok
         self.sig.append(tok)
         self._update_state(tok)
@@ -349,7 +405,7 @@ class Lexer:
         self.i = end
 
     def _update_state(self, tok):
-        t = tok.type
+        t = tok.group
         if (t == "KEYWORD" and self.ctx and tok.lexeme in STMT_KEYWORDS
                 and tok.lexeme != "yield"):
             self.stmt_kind, self.stmt_count = None, 0
@@ -360,14 +416,14 @@ class Lexer:
         if is_decl_kw:
             self.decl_kind = tok.lexeme
 
-        if t in ("SEMICOL_DELIM", "LBRACE_DELIM", "RBRACE_DELIM"):
+        if t in ("SEMICOL_DL", "LBRACE_DL", "RBRACE_DL"):
             self.stmt_kind, self.stmt_count = None, 0
             self.ctx, self.pending_prop = None, None
-            if t == "LBRACE_DELIM":
+            if t == "LBRACE_DL":
                 self.depth += 1
                 if self.sample_pending:
                     self.in_sample, self.sample_depth, self.sample_pending = True, self.depth, False
-            elif t == "RBRACE_DELIM":
+            elif t == "RBRACE_DL":
                 if self.in_sample and self.depth == self.sample_depth:
                     self.in_sample = False
                 self.depth = max(0, self.depth - 1)
@@ -402,8 +458,6 @@ class Lexer:
                 self.lex_number()
             elif is_letter(c):
                 self.lex_word()
-            elif c == "°":
-                self.lex_degree()
             elif c == "(" and self.ctx and self.prev_allows_group():
                 self.lex_formula(self.i, strict=True)        # (NH4)2SO4
             else:
@@ -439,7 +493,7 @@ class Lexer:
         self.add("STRING", s[i:j + 1], i, value=s[i + 1:j])
         self.i = j + 1
 
-    #NUMBERS/COEFFICIENTS
+    #NUMBERS / COEFFICIENTS
     def lex_number(self):
         s, i, n = self.src, self.i, len(self.src)
         j = i
@@ -478,26 +532,35 @@ class Lexer:
                 self.i = j
             return
 
+        #scientific notation: 1e3, 1.5E-3, 6.02e+23
+        scientific = False
+        if nxt in ("e", "E"):
+            k = j + 1
+            if k < n and s[k] in "+-":
+                k += 1
+            d = k
+            while k < n and is_digit(s[k]):
+                k += 1
+            if k > d:                          # at least one exponent digit
+                j, scientific = k, True
+                text = s[i:j]
+                nxt = s[j] if j < n else ""
+                if float(text) == float("inf"):
+                    self.error(i, j, f"number '{text}' is out of range")
+                    return
+
+        #number glued to a unit or name
         if nxt.isalpha() or nxt == "_" or nxt == "°":
             k = j
             while k < n and (s[k].isalnum() or s[k] in "_°"):
                 k += 1
             glued = s[i:k]
-            if is_scientific_number(glued):
-                k2 = k
-                while k2 < n and s[k2] in " \t":
-                    k2 += 1
-                unit = match_unit(s, k2)
-                if unit:
-                    k = k2 + len(unit)
-                self.error(i, k, f"'{glued}': scientific notation is not supported "
-                                 f"(write the full decimal number)")
-                return
             suffix = s[j:k]
             unit = match_unit(suffix + " ", 0)
-            unit_like = (unit is not None and len(unit) == len(suffix)) or suffix.lower() in UNIT_ALIASES \
-                or suffix.startswith("°")
-            if unit_like:
+            unit_like = (unit is not None and len(unit) == len(suffix)) or suffix.lower() in UNIT_ALIASES
+            if suffix.startswith("°"):
+                msg = f"'{glued}': the degree sign is not used: write '{text} Cel' or '{text} Fah'"
+            elif unit_like:
                 msg = f"'{glued}': a number and its unit must be separated by whitespace (write '{text} {suffix}')"
             elif suffix[0].isupper() and valid_formula(suffix):
                 msg = f"'{glued}': reaction coefficients like '{glued}' are only allowed inside a react statement"
@@ -506,35 +569,13 @@ class Lexer:
             self.error(i, k, msg)
             return
 
-        value = float(text) if "." in text else int(text)
-        self.add("NUMBER", text, i, value=value)
-        self.i = j
-
-    def lex_degree(self):
-        s, i, n = self.src, self.i, len(self.src)
-        prev = self.sig[-1] if self.sig else None
-        ok_ctx = prev is not None and (prev.type == "NUMBER" or (prev.type == "KEYWORD" and prev.lexeme == "to"))
-        k = i + 1
-        while k < n and s[k] in " \t":
-            k += 1
-        e = k
-        while e < n and (s[e].isalnum() or s[e] == "_"):
-            e += 1
-        run = s[k:e]
-        if s[i + 1:i + 2] == "C" and e == i + 2:
-            if ok_ctx:
-                name, qty = UNIT_INFO["°C"]
-                self.add("UNIT", "°C", i, name=name, quantity=qty)
-                self.i = i + 2
-            else:
-                self.error(i, i + 2, "unit '°C' must follow a number or 'to'")
-        elif run == "C" and k > i + 1:
-            self.error(i, e, "no whitespace allowed inside the unit '°C' (write '°C')")
-        elif run:
-            self.error(i, e, f"unknown unit '°{run}': only '°C' is supported "
-                             f"(use K for Kelvin; convert with 'convert ... to °C')")
+        if scientific:
+            mant, exp = text.lower().split("e")
+            self.add("NUMBER", text, i, value=float(text), mantissa=float(mant), exponent=int(exp))
         else:
-            self.error(i, i + 1, "stray '°' (only valid in the unit '°C')")
+            value = float(text) if "." in text else int(text)
+            self.add("NUMBER", text, i, value=value)
+        self.i = j
 
     #WORD
     def lex_word(self):
@@ -542,8 +583,8 @@ class Lexer:
         end = scan_word(s, i)
         word = s[i:end]
         prev = self.sig[-1] if self.sig else None
-        after_number = prev is not None and prev.type == "NUMBER"
-        after_to = prev is not None and prev.type == "KEYWORD" and prev.lexeme == "to"
+        after_number = prev is not None and prev.group == "NUMBER"
+        after_to = prev is not None and prev.group == "KEYWORD" and prev.lexeme == "to"
 
         #legal identifier
         if self.expect_decl:
@@ -575,7 +616,7 @@ class Lexer:
             fix = UNIT_ALIASES.get(word.lower())
             if fix and word not in self.declared and word not in UNIT_WORDS:
                 return self.error(i, end, f"unknown unit '{word}': did you mean '{fix}'? "
-                                          f"(units are case-sensitive: g kg mg mL L mol mol/L g/mol K °C kPa)")
+                                          f"(units are case-sensitive: g kg mg mL L mol mol/L g/mol K Cel Fah kPa)")
 
         ctx = self.ctx
 
@@ -589,14 +630,20 @@ class Lexer:
         kind = self.classify_reserved(word, end)
         if kind:
             tok_type, attrs = kind
-            self.add(tok_type, word, i, **attrs)
+            short = SHORT_FORMS.get(word)
+            if tok_type == "KEYWORD" and short:
+                #temperature -> temp + erature (noise)
+                self.add("KEYWORD", short, i, long_form=word)
+                self.add("NOISE_WORD", word[len(short):], i + len(short), suffix=True)
+            else:
+                self.add(tok_type, word, i, **attrs)
             self.i = end
             return
 
         #units without a front
         if word in UNIT_WORDS and word != "K":
-            if (len(self.sig) >= 2 and self.sig[-1].type == "DIV"
-                    and self.sig[-2].type == "UNIT" and self.sig[-2].lexeme in ("mol", "g")):
+            if (len(self.sig) >= 2 and self.sig[-1].group == "DIV"
+                    and self.sig[-2].group == "UNIT" and self.sig[-2].lexeme in ("mol", "g")):
                 combo = {"mol": "mol/L", "g": "g/mol"}[self.sig[-2].lexeme]
                 return self.error(i, end, f"'{word}' is a reserved unit symbol; composite units are "
                                           f"written without spaces (e.g. '{combo}')")
@@ -757,37 +804,38 @@ def tokenize(source):
 def fmt_attrs(tok):
     a = tok.attrs
     parts = []
-    if tok.type == "FORMULA":
+    if tok.group == "FORMULA":
         parts.append("atoms: " + " ".join(f"{k}:{v}" for k, v in a["atoms"].items()))
-    elif tok.type == "ELEMENT":
+    elif tok.group == "ELEMENT":
         parts.append(a["name"])
-    elif tok.type == "UNIT":
+    elif tok.group == "UNIT":
         parts.append(f"{a['name']} [{a['quantity']}]")
-    elif tok.type == "COEFFICIENT":
+    elif tok.group == "COEFFICIENT":
         parts.append(f"value={a['value']}")
-    elif tok.type in ("NUMBER",):
+    elif tok.group == "NUMBER":
         parts.append(f"value={a['value']}")
-    elif tok.type == "STRING":
+        if "exponent" in a:
+            parts.append(f"mantissa={a['mantissa']} exponent={a['exponent']}")
+    elif tok.group == "STRING":
         parts.append(f"value={a['value']!r}")
-    elif tok.type == "ERROR":
+    elif tok.group == "ERROR":
         parts.append(a["message"])
-    for k in ("case_note", "note", "warning"):
+    for k in ("long_form", "case_note", "note", "warning"):
         if k in a:
-            parts.append(("! " if k == "warning" else "") + a[k])
+            parts.append(("! " if k == "warning" else "") + (f"long form '{a[k]}'" if k == "long_form" else a[k]))
     return " | ".join(parts)
 
 
-def print_table(lexer, hide_comments=False, hide_noise=False):
-    rows = [t for t in lexer.tokens if not (hide_comments and t.type.endswith("COMMENT"))
-            and not (hide_noise and t.type == "NOISE_WORD")]
-    print(f"{'LINE:COL':<9} {'TOKEN TYPE':<14} {'LEXEME':<22} ATTRIBUTES")
-    print("-" * 100)
+def print_table(lexer, hide_noise=False):
+    rows = [t for t in lexer.tokens if not (hide_noise and t.group == "NOISE_WORD")]
+    print(f"{'LINE:COL':<9} {'TOKEN TYPE':<20} {'LEXEME':<22} ATTRIBUTES")
+    print("-" * 106)
     for t in rows:
         lex = t.lexeme.replace("\n", "\\n")
         if len(lex) > 20:
             lex = lex[:17] + "..."
-        print(f"{t.line}:{t.col:<7} {t.type:<14} {lex:<22} {fmt_attrs(t)}")
-    print("-" * 100)
+        print(f"{t.line}:{t.col:<7} {t.type:<20} {lex:<22} {fmt_attrs(t)}")
+    print("-" * 106)
     counts = {}
     for t in lexer.tokens:
         if t.type != "EOF":
@@ -804,10 +852,13 @@ def print_table(lexer, hide_comments=False, hide_noise=False):
 #DEMO
 DEMO_OK = '''# KemiLang demo
 number trials = 3;
+number avogadro = 6.02e23;
 mass sample_mass = 36 g;
+mass tiny = 1.5e-3 g;
 conc solution = 0.5 mol/L;
 temp t1 = 298.15 K;
-temp t2 = 25 °C;
+temp t2 = 25 Cel;
+temperature t3 = 77 Fah;
 
 element cobalt = Co;
 compound carbon_monoxide = CO;
@@ -824,11 +875,12 @@ sample water_sample {
 
 #* block comment:
    validates and balances the reaction *#
-   
+
 react water_form = 2H2 + O2 yield 2H2O;
 bal water_form into balanced_water;
 convert 500 mL to L into liquid_volume;
 calc ratio = 36 g / 18 g/mol;
+calculate squared = 5 ^ 2;
 show mass(water_sample);
 show atoms(water);
 show "Mass in grams";
@@ -854,13 +906,15 @@ react r = 0H2 + O2 yield H2O;
 react s = 2.5H2 + O2 yield H2O;
 number g = 3;
 compound d = Ca(OH;
-temp t = 25°C;
+temp t = 25Cel;
 show a & b;
 show 5.;
 mass m2 = 36 G;
-temp t2 = 25 °F;
+temp t2 = 25 cel;
+temp t4 = 25 °C;
 compound u = H₂O;
 react w = H2 + O2 => H2O;
+number big = 1e999;
 compound v = H2O
 show v;
 #* never closed
@@ -881,12 +935,15 @@ def run_selftest():
         passed += 1
         print(f"  ok  {name}")
 
+    def err(src):
+        return [e.attrs["message"] for e in tokenize(src).errors]
+
     #formulas and elements, case sensitivity
-    check("H2O formula", _kinds("compound w = H2O;")[3], ("FORMULA", "H2O"))
-    check("CO2 formula", _kinds("compound w = CO2;")[3], ("FORMULA", "CO2"))
-    check("NaCl formula", _kinds("compound w = NaCl;")[3], ("FORMULA", "NaCl"))
-    check("Co is an element", _kinds("element e = Co;")[3], ("ELEMENT", "Co"))
-    check("CO is a formula", _kinds("compound e = CO;")[3], ("FORMULA", "CO"))
+    check("H2O formula", _kinds("compound w = H2O;")[3], ("FORML_LIT", "H2O"))
+    check("CO2 formula", _kinds("compound w = CO2;")[3], ("FORML_LIT", "CO2"))
+    check("NaCl formula", _kinds("compound w = NaCl;")[3], ("FORML_LIT", "NaCl"))
+    check("Co is an element", _kinds("element e = Co;")[3], ("ELEM_LIT", "Co"))
+    check("CO is a formula", _kinds("compound e = CO;")[3], ("FORML_LIT", "CO"))
     lx = tokenize("compound e = CO;")
     check("CO atoms", lx.tokens[3].attrs["atoms"], {"C": 1, "O": 1})
     check("Co/CO case note present", "case_note" in tokenize("element e = Co;").tokens[3].attrs, True)
@@ -894,52 +951,75 @@ def run_selftest():
     check("Mg(NO3)2 atoms", tokenize("compound x = Mg(NO3)2;").tokens[3].attrs["atoms"], {"Mg": 1, "N": 2, "O": 6})
 
     #units
-    check("g unit", _kinds("mass m = 36 g;")[3:5], [("NUMBER", "36"), ("UNIT", "g")])
+    check("g unit", _kinds("mass m = 36 g;")[3:5], [("INT_LIT", "36"), ("G_UNIT", "g")])
     check("kg/mg/mL/L/mol units",
-          [t for t in _kinds("2 kg 3 mg 4 mL 5 L 6 mol") if t[0] == "UNIT"],
-          [("UNIT", "kg"), ("UNIT", "mg"), ("UNIT", "mL"), ("UNIT", "L"), ("UNIT", "mol")])
-    check("mol/L longest match", _kinds("0.5 mol/L")[1], ("UNIT", "mol/L"))
+          [t for t in _kinds("2 kg 3 mg 4 mL 5 L 6 mol") if t[0].endswith("_UNIT")],
+          [("KG_UNIT", "kg"), ("MG_UNIT", "mg"), ("ML_UNIT", "mL"), ("L_UNIT", "L"), ("MOL_UNIT", "mol")])
+    check("mol/L longest match", _kinds("0.5 mol/L")[1], ("MOLPERL_UNIT", "mol/L"))
     check("g/mol vs division", [t[0] for t in _kinds("36 g / 18 g/mol")],
-          ["NUMBER", "UNIT", "DIV", "NUMBER", "UNIT"])
-    check("degree celsius", _kinds("25 °C")[1], ("UNIT", "°C"))
-    check("K = Kelvin after number", _kinds("298.15 K")[1], ("UNIT", "K"))
-    check("K = potassium in compound ctx", _kinds("element p = K;")[3], ("ELEMENT", "K"))
+          ["INT_LIT", "G_UNIT", "DIV_OP", "INT_LIT", "GPERMOL_UNIT"])
+    check("K = Kelvin after number", _kinds("298.15 K")[1], ("K_UNIT", "K"))
+    check("K = potassium in compound ctx", _kinds("element p = K;")[3], ("ELEM_LIT", "K"))
     check("unit after 'to'", _kinds("convert 500 mL to L into r;")[2:5],
-          [("UNIT", "mL"), ("KEYWORD", "to"), ("UNIT", "L")])
+          [("ML_UNIT", "mL"), ("TO_CONN", "to"), ("L_UNIT", "L")])
+
+    #Cel / Fah
+    check("Cel unit", _kinds("25 Cel")[1], ("CEL_UNIT", "Cel"))
+    check("Fah unit", _kinds("77 Fah")[1], ("FAH_UNIT", "Fah"))
+    check("Cel/Fah after 'to'", _kinds("convert 25 Cel to Fah into r;")[2:5],
+          [("CEL_UNIT", "Cel"), ("TO_CONN", "to"), ("FAH_UNIT", "Fah")])
+    check("Cel glued to number", "separated by whitespace" in err("temp t = 25Cel;")[0], True)
+    check("wrong-case cel", "did you mean 'Cel'" in err("temp t = 25 cel;")[0], True)
+    check("spelled-out fahrenheit", "did you mean 'Fah'" in err("temp t = 25 fahrenheit;")[0], True)
+    check("degree sign hint", "Cel" in err("temp t = 25 °C;")[0], True)
+    check("degree sign glued", "degree sign" in err("temp t = 25°C;")[0], True)
+    check("Cel is reserved", len(err("number Cel = 3;")), 1)
 
     #reaction coefficients
     check("2H2 coefficient", _kinds("react w = 2H2 + O2 yield 2H2O;")[3:],
-          [("COEFFICIENT", "2"), ("FORMULA", "H2"), ("ADD", "+"), ("FORMULA", "O2"),
-           ("KEYWORD", "yield"), ("COEFFICIENT", "2"), ("FORMULA", "H2O"), ("SEMICOL_DELIM", ";")])
+          [("COEFF_LIT", "2"), ("FORML_LIT", "H2"), ("ADD_OP", "+"), ("FORML_LIT", "O2"),
+           ("YIELD_CHEMOP", "yield"), ("COEFF_LIT", "2"), ("FORML_LIT", "H2O"), ("SEMICOL_DL", ";")])
     check("spaced coefficient '2 H2'", _kinds("react w = 2 H2 yield H2O;")[3:5],
-          [("COEFFICIENT", "2"), ("FORMULA", "H2")])
+          [("COEFF_LIT", "2"), ("FORML_LIT", "H2")])
     check("coefficient with group", _kinds("react w = 2Ca(OH)2 yield CaO;")[3:5],
-          [("COEFFICIENT", "2"), ("FORMULA", "Ca(OH)2")])
+          [("COEFF_LIT", "2"), ("FORML_LIT", "Ca(OH)2")])
 
     #context: keywords / builtins / properties / identifiers
-    check("mass( ) is builtin", _kinds("show mass(x);")[1], ("BUILTIN", "mass"))
-    check("mass decl is keyword", _kinds("mass x = 1 g;")[0], ("KEYWORD", "mass"))
+    check("mass( ) is builtin", _kinds("show mass(x);")[1], ("MASS_FUNC", "mass"))
+    check("mass decl is keyword", _kinds("mass x = 1 g;")[0], ("MASS_DECL", "mass"))
     check("sample property", [t[0] for t in _kinds("sample s1 { formula = H2O; mass = 9 g; }")][3:5],
-          ["PROPERTY", "ASSIGN"])
+          ["FORML_PROP", "ASSIGN_OP"])
     check("declared name stays identifier",
-          _kinds("element Co2x = Co; show Co2x;")[-2], ("IDENTIFIER", "Co2x"))
-    check("undeclared formula in expression", _kinds("show atoms(H2O);")[3], ("FORMULA", "H2O"))
-    check("Total is an identifier", _kinds("show Total;")[1], ("IDENTIFIER", "Total"))
-    check("keywords are case-sensitive", _kinds("Mass")[0], ("IDENTIFIER", "Mass"))
-    check("noise word", _kinds("goto 45;")[0], ("NOISE_WORD", "goto"))
+          _kinds("element Co2x = Co; show Co2x;")[-2], ("ID", "Co2x"))
+    check("undeclared formula in expression", _kinds("show atoms(H2O);")[3], ("FORML_LIT", "H2O"))
+    check("Total is an identifier", _kinds("show Total;")[1], ("ID", "Total"))
+    check("keywords are case-sensitive", _kinds("Mass")[0], ("ID", "Mass"))
+    check("noise word", _kinds("goto 45;")[0], ("GOTO_NOISE", "goto"))
+
+    #shortened keywords with noise suffixes
+    check("temperature = temp + noise", _kinds("temperature t = 300 K;")[:3],
+          [("TEMP_DECL", "temp"), ("ERATURE_NOISE", "erature"), ("ID", "t")])
+    check("calculate = calc + noise", _kinds("calculate x = 1;")[:2],
+          [("CALC_STMT", "calc"), ("ULATE_NOISE", "ulate")])
+    check("balance = bal + noise", _kinds("balance r into b;")[:2],
+          [("BAL_CHEMOP", "bal"), ("ANCE_NOISE", "ance")])
+    check("concentration = conc + noise", _kinds("concentration c = 1 mol/L;")[:2],
+          [("CONC_DECL", "conc"), ("ENTRATION_NOISE", "entration")])
+    check("volume decl splits", _kinds("volume v = 1 L;")[:2], [("VOL_DECL", "vol"), ("UME_NOISE", "ume")])
+    check("volume( stays a function", _kinds("show volume(x);")[1], ("VOL_FUNC", "volume"))
+    check("volume property stays whole", _kinds("sample s { volume = 9 mL; }")[3], ("VOL_PROP", "volume"))
+    check("noise suffix dropped by parser",
+          [t.type for t in tokenize("temperature t = 1 K;").parser_stream()][:2], ["TEMP_DECL", "ID"])
+    check("tempx is an identifier", _kinds("tempx;")[0], ("ID", "tempx"))
 
     #comments / operators
-    check("line comment", _kinds("# hi\nshow x;")[0], ("LINE_COMMENT", "# hi"))
-    check("block comment", _kinds("#* a\nb *#")[0][0], "BLOCK_COMMENT")
+    check("line comment", _kinds("# hi\nshow x;")[0], ("LINE_CMT", "# hi"))
+    check("block comment", _kinds("#* a\nb *#")[0][0], "BLOCK_CMT")
     check("operators", [t[0] for t in _kinds("<= >= == != && || ! ^ %")],
-          ["LE", "GE", "EQ", "NEQ", "AND", "OR", "NOT", "POW", "MOD"])
+          ["LE_RELOP", "GE_RELOP", "EQ_RELOP", "NEQ_RELOP", "AND_LOGOP", "OR_LOGOP", "NOT_LOGOP", "POW_OP", "MOD_OP"])
 
     #errors
-    def err(src):
-        return [e.attrs["message"] for e in tokenize(src).errors]
-
     check("36g needs separator", len(err("mass m = 36g;")), 1)
-    check("25°C needs separator", len(err("temp t = 25°C;")), 1)
     check("unknown element Xy2", len(err("compound b = Xy2;")), 1)
     check("lowercase h2o -> case hint", "case-sensitive" in err("compound a = h2o;")[0], True)
     check("zero coefficient", len(err("react r = 0H2 yield H2;")), 1)
@@ -952,72 +1032,104 @@ def run_selftest():
     check("unterminated string", len(err('show "abc;')), 1)
     check("identifier too long", len(err("number " + "a" * 31 + " = 1;")), 1)
     check("clean demo has no errors", len(tokenize(DEMO_OK).errors), 0)
-    check("formula starting with a group", _kinds("compound f = (NH4)2SO4;")[3], ("FORMULA", "(NH4)2SO4"))
+    check("formula starting with a group", _kinds("compound f = (NH4)2SO4;")[3], ("FORML_LIT", "(NH4)2SO4"))
     check("(NH4)2SO4 atoms", tokenize("compound f = (NH4)2SO4;").tokens[3].attrs["atoms"],
           {"N": 2, "H": 8, "S": 1, "O": 4})
     check("coefficient + leading group", _kinds("react r = 2(NH4)2SO4 yield H2O;")[3:5],
-          [("COEFFICIENT", "2"), ("FORMULA", "(NH4)2SO4")])
+          [("COEFF_LIT", "2"), ("FORML_LIT", "(NH4)2SO4")])
     check("grouping parens in expressions are untouched", [t[0] for t in _kinds("show (1 g + 2 g);")],
-          ["KEYWORD", "LPAREN", "NUMBER", "UNIT", "ADD", "NUMBER", "UNIT", "RPAREN", "SEMICOL_DELIM"])
+          ["SHOW_IO", "LPAREN_DL", "INT_LIT", "G_UNIT", "ADD_OP", "INT_LIT", "G_UNIT",
+           "RPAREN_DL", "SEMICOL_DL"])
     check("wrong-case unit G", "did you mean 'g'" in err("mass m = 36 G;")[0], True)
     check("unit spelled out (gram)", "did you mean 'g'" in err("mass m = 36 gram;")[0], True)
     check("lowercase kelvin k", "did you mean 'K'" in err("temp t = 5 k;")[0], True)
     check("lowercase l after 'to'", "did you mean 'L'" in err("convert 5 mL to l into r;")[0], True)
     check("declared name after number is not a unit error", len(err("number liters = 3; calc y = 3 liters;")), 0)
-    check("°F gives exactly one error", len(err("temp t = 25 °F;")), 1)
-    check("'° C' gives exactly one error", len(err("temp t = 25 ° C;")), 1)
-    check("°F leaves no stray tokens", [t[0] for t in _kinds("temp t = 25 °F;")][-2:], ["ERROR", "SEMICOL_DELIM"])
     check("unicode subscript hint", "plain digits" in err("compound c = H₂O;")[0], True)
     check("unicode subscript is one token", len(err("compound c = H₂O;")), 1)
     check("=> in react", "yield" in err("react r = H2 + O2 => H2O;")[0], True)
     check("-> in react", "yield" in err("react r = H2 + O2 -> H2O;")[0], True)
-    check("scientific notation one error", len(err("mass m = 1.5e3 g;")), 1)
     check("mol / L hint", "without spaces" in err("conc c = 0.5 mol / L;")[0], True)
     check("missing ';' in react does not leak",
           [t for t in _kinds("react r = H2 yield H2O\nmass m = 5 g;")][-6:],
-          [("KEYWORD", "mass"), ("IDENTIFIER", "m"), ("ASSIGN", "="), ("NUMBER", "5"), ("UNIT", "g"),
-           ("SEMICOL_DELIM", ";")])
+          [("MASS_DECL", "mass"), ("ID", "m"), ("ASSIGN_OP", "="), ("INT_LIT", "5"), ("G_UNIT", "g"),
+           ("SEMICOL_DL", ";")])
     check("missing ';' in decl does not leak", _kinds("compound a = H2O\nshow a;")[-3:],
-          [("KEYWORD", "show"), ("IDENTIFIER", "a"), ("SEMICOL_DELIM", ";")])
+          [("SHOW_IO", "show"), ("ID", "a"), ("SEMICOL_DL", ";")])
     check("react: Fe2O3 / Al formula and element mix",
           [t[0] for t in _kinds("react r = Fe2O3 + 2Al yield Al2O3 + 2Fe;")][3:],
-          ["FORMULA", "ADD", "COEFFICIENT", "ELEMENT", "KEYWORD", "FORMULA", "ADD", "COEFFICIENT",
-           "ELEMENT", "SEMICOL_DELIM"])
+          ["FORML_LIT", "ADD_OP", "COEFF_LIT", "ELEM_LIT", "YIELD_CHEMOP", "FORML_LIT", "ADD_OP",
+           "COEFF_LIT", "ELEM_LIT", "SEMICOL_DL"])
 
-    #identifiers, numbers, keywords, token fields
+    #identifiers, keywords, token fields
     check("30-char identifier ok", len(err("number " + "a" * 30 + " = 1;")), 0)
-    check("identifier with digits and _", _kinds("number a_1b2 = 1;")[1], ("IDENTIFIER", "a_1b2"))
-    check("identifiers are case-sensitive", [t for t in _kinds("number Abc = 1; show abc; show Abc;") if t[0] == "IDENTIFIER"],
-          [("IDENTIFIER", "Abc"), ("IDENTIFIER", "abc"), ("IDENTIFIER", "Abc")])
-    check("every keyword is a KEYWORD", [k for k in sorted(KEYWORDS) if _kinds(k)[0] != ("KEYWORD", k)], [])
-    check("every builtin before '(' is a BUILTIN", [b for b in sorted(BUILTINS) if _kinds(b + "(")[0] != ("BUILTIN", b)], [])
+    check("identifier with digits and _", _kinds("number a_1b2 = 1;")[1], ("ID", "a_1b2"))
+    check("identifiers are case-sensitive",
+          [t for t in _kinds("number Abc = 1; show abc; show Abc;") if t[0] == "ID"],
+          [("ID", "Abc"), ("ID", "abc"), ("ID", "Abc")])
+    check("every keyword is its specific type",
+          [k for k in sorted(KEYWORDS)
+           if _kinds(k)[0] != (KEYWORD_TOKEN[SHORT_FORMS.get(k, k)], SHORT_FORMS.get(k, k))], [])
+    check("every builtin before '(' is its *_FUNC",
+          [b for b in sorted(BUILTINS) if _kinds(b + "(")[0] != (BUILTIN_TOKEN[b], b)], [])
     later = "experiment equation eqb pathway reactive inert volatile flask tank isolate expose buffer seal purge partition synth decomp burn swap dswap neutr precip".split()
-    check("'under consideration' words are plain identifiers", [w for w in later if _kinds(w + ";")[0] != ("IDENTIFIER", w)], [])
-    check("true/false are BOOLEAN", _kinds("true false"), [("BOOLEAN", "true"), ("BOOLEAN", "false")])
+    check("'under consideration' words are plain identifiers",
+          [w for w in later if _kinds(w + ";")[0] != ("ID", w)], [])
+    check("true/false", _kinds("true false"), [("BOOL_LIT", "true"), ("BOOL_LIT", "false")])
+
+    #numbers: integer / float / scientific / exponent
+    check("integer / float / scientific", [t[0] for t in _kinds("1 2.5 1e3")],
+          ["INT_LIT", "FLOAT_LIT", "SCI_LIT"])
     check("integer value", tokenize("36").tokens[0].attrs["value"], 36)
-    check("decimal value", tokenize("2.5").tokens[0].attrs["value"], 2.5)
-    check("leading zeros allowed", _kinds("007")[0], ("NUMBER", "007"))
+    check("float value", tokenize("2.5").tokens[0].attrs["value"], 2.5)
+    check("leading zeros allowed", _kinds("007")[0], ("INT_LIT", "007"))
+    check("scientific signed exponent", _kinds("6.02E+23")[0], ("SCI_LIT", "6.02E+23"))
+    check("negative exponent value", tokenize("1.5e-3").tokens[0].attrs["value"], 0.0015)
+    check("exponent parts", (tokenize("2.5e4").tokens[0].attrs["mantissa"],
+                             tokenize("2.5e4").tokens[0].attrs["exponent"]), (2.5, 4))
+    check("scientific with unit", [t[0] for t in _kinds("mass m = 1.5e3 g;")][3:5], ["SCI_LIT", "G_UNIT"])
+    check("scientific with composite unit", _kinds("6.02e23 mol/L")[1], ("MOLPERL_UNIT", "mol/L"))
+    check("scientific has no errors", len(err("mass m = 1.5e-3 g;")), 0)
+    check("exponent digits required", len(err("1e")), 1)
+    check("sign without digits", len(err("1e+")), 1)
+    check("unit glued to scientific", "separated by whitespace" in err("1e3g")[0], True)
+    check("out of range", "out of range" in err("x = 1e999")[0], True)
     check(".5 gets a precise error", "digit before" in err(".5")[0], True)
+    check(".5e3 still needs a leading digit", "digit before" in err(".5e3")[0], True)
+    check("e in react stays a coefficient", _kinds("react r = 2H2 + O2 yield 2H2O;")[3][0], "COEFF_LIT")
+    check("caret exponent is POW", [t[0] for t in _kinds("10^3")], ["INT_LIT", "POW_OP", "INT_LIT"])
+    check("negative exponent via caret", [t[0] for t in _kinds("2^-1")],
+          ["INT_LIT", "POW_OP", "SUB_OP", "INT_LIT"])
     check("1.2.3 is one error", len(err("1.2.3")), 1)
     check("3abc: name cannot start with a digit", "cannot start with a digit" in err("3abc")[0], True)
     check("2H2 outside react", "react statement" in err("calc x = 2H2;")[0], True)
+    check("group keeps the coarse category",
+          [(t.type, t.group) for t in tokenize("mass m = 5 g;").tokens[:5]],
+          [("MASS_DECL", "KEYWORD"), ("ID", "IDENTIFIER"), ("ASSIGN_OP", "ASSIGN"),
+           ("INT_LIT", "NUMBER"), ("G_UNIT", "UNIT")])
+
+    #token positions
     tk = tokenize("number x = 3;\nshow x;").tokens
     check("token line/col", (tk[5].lexeme, tk[5].line, tk[5].col, tk[6].line, tk[6].col), ("show", 2, 1, 2, 6))
     check("token end position", (tk[1].lexeme, tk[1].col, tk[1].end_col), ("x", 8, 9))
     check("token value in to_dict", tk[3].to_dict()["value"], 3)
     check("CRLF line numbers", tokenize("number x = 3;\r\nshow x;").tokens[5].line, 2)
-    check("BOM is skipped", (len(tokenize("\ufeffnumber x = 1;").errors), tokenize("\ufeffnumber x = 1;").tokens[0].col), (0, 1))
+    check("BOM is skipped", (len(tokenize("\ufeffnumber x = 1;").errors),
+                             tokenize("\ufeffnumber x = 1;").tokens[0].col), (0, 1))
 
-    #Operators, delimiters, comments, strings, whitespace
-    check("every single-char operator/delimiter", [c for c, name in ONE_CHAR.items() if _kinds(c)[0] != (name, c)], [])
-    check("every two-char operator", [c for c, name in TWO_CHAR.items() if _kinds(c)[0] != (name, c)], [])
-    check("a - -b is SUB SUB", [t[0] for t in _kinds("a - -b")], ["IDENTIFIER", "SUB", "SUB", "IDENTIFIER"])
+    #operators, delimiters, comments, strings, whitespace
+    check("every single-char operator/delimiter",
+          [c for c, name in ONE_CHAR.items() if _kinds(c)[0] != (specific_type(name, c), c)], [])
+    check("every two-char operator",
+          [c for c, name in TWO_CHAR.items() if _kinds(c)[0] != (specific_type(name, c), c)], [])
+    check("a - -b is SUB SUB", [t[0] for t in _kinds("a - -b")], ["ID", "SUB_OP", "SUB_OP", "ID"])
     check("line comment stops at newline", [t[0] for t in _kinds("# a\nshow x; # b")],
-          ["LINE_COMMENT", "KEYWORD", "IDENTIFIER", "SEMICOL_DELIM", "LINE_COMMENT"])
-    check("#**# is a block comment", _kinds("#**#")[0], ("BLOCK_COMMENT", "#**#"))
+          ["LINE_CMT", "SHOW_IO", "ID", "SEMICOL_DL", "LINE_CMT"])
+    check("#**# is a block comment", _kinds("#**#")[0], ("BLOCK_CMT", "#**#"))
     check("multi-line block comment", tokenize("#* a\nb *#\nshow x;").tokens[1].line, 3)
-    check("'#' inside a string is not a comment", [t[0] for t in _kinds('show "a # b";')], ["KEYWORD", "STRING", "SEMICOL_DELIM"])
-    check("empty string", _kinds('show "";')[1], ("STRING", '""'))
+    check("'#' inside a string is not a comment", [t[0] for t in _kinds('show "a # b";')],
+          ["SHOW_IO", "STR_LIT", "SEMICOL_DL"])
+    check("empty string", _kinds('show "";')[1], ("STR_LIT", '""'))
     check("string keeps inner spaces", tokenize('show "a  b";').tokens[1].attrs["value"], "a  b")
     check("string cannot span lines", len(err('show "abc\nshow 1;')), 1)
     check("tabs, form feed, CR are blanks", len(_kinds("number\tx\f=\r1;")), 5)
@@ -1031,7 +1143,7 @@ def run_selftest():
     check("two separate illegal runs", len(err("a @ b $")), 2)
     check("non-ASCII letter hint", "non-ASCII" in err("h\u00e9llo")[0], True)
     check("noise word dropped by parser_stream",
-          [t.type for t in tokenize("goto 45; # c").parser_stream()], ["NUMBER", "SEMICOL_DELIM", "EOF"])
+          [t.type for t in tokenize("goto 45; # c").parser_stream()], ["INT_LIT", "SEMICOL_DL", "EOF"])
 
     seed = 7
 
@@ -1040,8 +1152,9 @@ def run_selftest():
         seed = (seed * 1103515245 + 12345) % 2147483648
         return (seed >> 8) % limit
 
-    alphabet = list("HOCNaKlgmLP()[]{}=+-*/%^<>!&|;,.#\"' \n\t°₂²0123456789_xyzTRU") + \
-               ["mol/L", "g/mol", "react ", "yield ", "compound ", "element ", "to ", "#*", "*#", "kPa"]
+    alphabet = list("HOCNaKlgmLP()[]{}=+-*/%^<>!&|;,.#\"' \n\t°₂²0123456789_xyzTRUeE") + \
+               ["mol/L", "g/mol", "react ", "yield ", "compound ", "element ", "to ", "#*", "*#", "kPa",
+                "temperature ", "calculate ", "Cel", "Fah", "1e3", "volume"]
     for _ in range(3000):
         src = "".join(alphabet[rand(len(alphabet))] for _ in range(rand(41)))
         try:
@@ -1083,11 +1196,10 @@ def main():
 
     lx = tokenize(src)
     if args.json:
-        toks = [t.to_dict() for t in lx.tokens if not (args.hide_comments and t.type.endswith("COMMENT"))
-                and not (args.hide_noise and t.type == "NOISE_WORD")]
+        toks = [t.to_dict() for t in lx.tokens if not (args.hide_noise and t.group == "NOISE_WORD")]
         print(json.dumps(toks, indent=2, ensure_ascii=False))
     else:
-        print_table(lx, args.hide_comments, args.hide_noise)
+        print_table(lx, args.hide_noise)
     sys.exit(1 if lx.errors else 0)
 
 
