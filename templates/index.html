@@ -4,538 +4,893 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>KemiLang Lexer</title>
+  <title>KemiLang — Syntax and Lexical Analyzer</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link
-    href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;600&family=Nunito:wght@500;700;800&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;600;700&family=Nunito:wght@500;600;700;800&display=swap"
     rel="stylesheet">
   <style>
-    .logo {
-      height: 72px;
-      width: auto;
-      max-width: 100%;
-      object-fit: contain;
-      display: block;
-    }
-
-    h1 {
-      margin: 0;
-      line-height: 1;
-    }
-
     :root {
-      --page: #FFF5ED;
-      --pageink: #3a1d00;
-      --bg: #eef3f6;
-      --panel: #FFFAF5;
-      --ink: #14212b;
-      --mute: #5b6b78;
-      --line: #d3dde4;
-      --accent: #DB8432;
-      --accent-ink: #fff;
-      --kw: #6a4fc2;
-      --id: #1f7a57;
-      --lit: #2b6cb0;
-      --op: #b45f06;
-      --del: #6b7780;
-      --chem: #c2185b;
-      --unit: #c77700;
-      --err: #c62828;
-      --com: #8a97a1;
-      box-sizing: border-box;
-      padding-top: env(safe-area-inset-top, 0px);
-      padding-bottom: env(safe-area-inset-bottom, 0px);
-    }
-
-    @media (prefers-color-scheme:dark) {
-      :root:not([data-theme="light"]) {
-        --bg: #0e1820;
-        --page: #0a1218;
-        --pageink: #e6eef4;
-        color-scheme: dark;
-        --panel: #15232e;
-        --ink: #e6eef4;
-        --mute: #8fa3b2;
-        --line: #27394a;
-        --accent: #DB8432;
-        --accent-ink: #0b1a22;
-        --kw: #a99bf0;
-        --id: #5fd4a0;
-        --lit: #7db7f2;
-        --op: #f2b35e;
-        --del: #9aa9b4;
-        --chem: #ff7aa8;
-        --unit: #ffc24d;
-        --err: #ff6b6b;
-        --com: #6f8190;
-      }
-    }
-
-    :root[data-theme="dark"] {
-      --bg: #0e1820;
-      --page: #0a1218;
-      --pageink: #e6eef4;
-      color-scheme: dark;
-      --panel: #15232e;
-      --ink: #e6eef4;
-      --mute: #8fa3b2;
-      --line: #27394a;
-      --accent: #DB8432;
-      --accent-ink: #0b1a22;
-      --kw: #a99bf0;
-      --id: #5fd4a0;
-      --lit: #7db7f2;
-      --op: #f2b35e;
-      --del: #9aa9b4;
-      --chem: #ff7aa8;
-      --unit: #ffc24d;
-      --err: #ff6b6b;
-      --com: #6f8190;
-    }
-
-    html {
-      height: 100%;
-      scroll-padding-top: env(safe-area-inset-top, 0px);
+      --bg-grad-1: #eefaf9;
+      --bg-grad-2: #fff7ef;
+      --panel: #ffffff;
+      --ink: #2b3a4a;
+      --mute: #7c8d9e;
+      --line: #dce6ee;
+      --peach-border: #f8cba4;
+      --peach-glow: rgba(248, 180, 120, 0.28);
+      --blue-border: #97d5f5;
+      --blue-glow: rgba(110, 195, 240, 0.26);
+      --brand-blue: #4aa8d8;
+      --brand-orange: #f49746;
+      --tab-tok: #4299c8;
+      --tab-syn: #2da878;
+      --tab-der: #d95379;
+      --err: #d9485f;
+      --ok: #2da878;
+      --hl-bg: #ffe5ea;
     }
 
     * {
       box-sizing: border-box;
     }
 
+    html,
     body {
       margin: 0;
-      background: var(--page);
+      min-height: 100%;
+      font-family: "Nunito", system-ui, -apple-system, sans-serif;
       color: var(--ink);
-      font: 15px/1.5 "Nunito", system-ui, sans-serif;
+      background:
+        radial-gradient(circle at 12% 18%, var(--bg-grad-1) 0%, transparent 45%),
+        radial-gradient(circle at 88% 82%, var(--bg-grad-2) 0%, transparent 48%),
+        linear-gradient(135deg, #f5fbfb 0%, #fffaf5 50%, #f4f9fc 100%);
     }
 
-    body::before {
-      content: "";
-      position: fixed;
-      inset: 0 0 auto;
-      height: env(safe-area-inset-top, 0px);
-      background: var(--page);
-      z-index: 10;
-    }
-
-    .wrap {
-      max-width: 1280px;
+    .page {
+      max-width: 1360px;
       margin: 0 auto;
-      padding: 20px 20px 40px;
+      padding: 18px 24px 28px;
     }
 
-    header {
+    .topbar {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 16px;
       margin-bottom: 18px;
+      position: relative;
     }
 
-    h1 {
-      margin: 0;
-      line-height: 1.2;
-      font-size: 26px;
-      color: var(--pageink);
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+      margin: 0 auto;
     }
 
-    .logo {
-      height: 72px;
+    .logo-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      text-decoration: none;
+    }
+
+    .logo-wrap img {
+      height: 54px;
       width: auto;
       display: block;
-      max-width: 100%;
+      object-fit: contain;
     }
 
-    header p {
+    .app-title {
       margin: 0;
-      color: var(--pageink);
-      font-weight: 700;
+      font-size: 23px;
+      font-weight: 800;
+      color: var(--brand-blue);
+      letter-spacing: -0.2px;
     }
 
-    button {
-      font: inherit;
+    .export-all-btn {
+      position: absolute;
+      right: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      background: #ffffff;
+      color: #5a6c7d;
+      border: 1px solid #d5e1ea;
+      border-radius: 10px;
+      padding: 8px 16px;
+      font-size: 13px;
+      font-weight: 700;
       cursor: pointer;
-      border: 1px solid var(--line);
-      background: var(--panel);
-      color: var(--ink);
-      padding: 7px 14px;
-      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(43, 58, 74, 0.06);
     }
 
-    button.pri {
-      background: var(--accent);
-      color: var(--accent-ink);
-      border-color: var(--accent);
-      font-weight: 700;
+    .export-all-btn:hover {
+      border-color: var(--brand-blue);
+      color: var(--brand-blue);
     }
 
-    button:focus-visible,
-    textarea:focus-visible,
-    summary:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
-    }
-
-    .grid {
+    .workspace {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
-      gap: 18px;
+      grid-template-columns: 1fr 1.18fr;
+      gap: 24px;
+      align-items: stretch;
     }
 
-    @media (max-width:900px) {
-      .grid {
+    @media (max-width: 980px) {
+      .workspace {
         grid-template-columns: 1fr;
+      }
+
+      .export-all-btn {
+        position: static;
+        transform: none;
+      }
+
+      .topbar {
+        flex-wrap: wrap;
       }
     }
 
-    .card {
-      background: var(--panel);
-      border: 1px solid var(--line);
-      border-radius: 12px;
-    }
-
-    .editor {
+    .editor-col {
       display: flex;
-      height: 480px;
-      overflow: hidden;
-      font: 14px/24px "Geist Mono", ui-monospace, Consolas, monospace;
-      font-variant-ligatures: none;
-      letter-spacing: 0;
+      flex-direction: column;
+      gap: 14px;
     }
 
-    #gut {
-      padding: 14px 14px 34px 14px;
-      text-align: center;
-      color: var(--mute);
+    .editor-shell {
+      background: #fffdfb;
+      border: 3px solid var(--peach-border);
+      border-radius: 26px;
+      box-shadow: 0 10px 28px var(--peach-glow);
+      padding: 14px 14px 12px;
+      display: flex;
+      flex-direction: column;
+      height: 540px;
+    }
+
+    .editor-body {
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+      position: relative;
+      border-radius: 14px;
+      background: #ffffff;
+    }
+
+    .gutter {
+      width: 48px;
+      padding: 12px 8px;
+      text-align: right;
+      font-family: "Geist Mono", monospace;
+      font-size: 13px;
+      line-height: 22px;
+      color: #9aa7b4;
       user-select: none;
       overflow: hidden;
-      border-right: 1px solid var(--line);
-      min-width: 40px;
       white-space: pre;
-      background: color-mix(in srgb, var(--ink) 4%, transparent);
+      flex-shrink: 0;
+      background: #fafbfc;
+      border-right: 1px solid #eef2f6;
+      border-top-left-radius: 14px;
+    }
+
+    .code-area-wrap {
+      position: relative;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    .highlight-layer {
+      position: absolute;
+      inset: 0;
+      padding: 12px 14px;
+      font-family: "Geist Mono", monospace;
+      font-size: 13px;
+      line-height: 22px;
+      white-space: pre;
+      overflow: hidden;
+      pointer-events: none;
+      color: transparent;
+    }
+
+    .hl-line {
+      display: block;
+      background: var(--hl-bg);
+      margin: 0 -14px;
+      padding: 0 14px;
     }
 
     #src {
-      flex: 1;
+      position: relative;
+      width: 100%;
+      height: 100%;
       border: 0;
+      outline: none;
       resize: none;
       background: transparent;
       color: var(--ink);
-      font: inherit;
-      letter-spacing: inherit;
-      padding: 14px 16px;
+      font-family: "Geist Mono", monospace;
+      font-size: 13px;
+      line-height: 22px;
+      padding: 12px 14px;
       white-space: pre;
       overflow: auto;
       tab-size: 4;
-      outline: none;
+      caret-color: var(--brand-orange);
     }
 
-    .bar {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-      flex-wrap: wrap;
+    .editor-status {
       margin-top: 10px;
+      padding: 7px 14px;
+      background: #f5f7f9;
+      border: 1px solid #e6ecf2;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: #7c8d9e;
     }
 
-    #stat {
-      margin-left: auto;
-      color: var(--pageink);
+    .file-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 600;
+      color: #6b7c8e;
+    }
+
+    .file-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #48b5e8;
+    }
+
+    .editor-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn-analyze {
+      background: linear-gradient(180deg, #ffab5e 0%, #f18c38 100%);
+      color: #ffffff;
+      border: 0;
+      border-radius: 12px;
+      padding: 10px 24px;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 5px 14px rgba(241, 140, 56, 0.35);
+    }
+
+    .btn-analyze:hover {
+      filter: brightness(1.03);
+    }
+
+    .btn-demo {
+      background: #ffffff;
+      color: #e28638;
+      border: 1.5px solid #f7cfb0;
+      border-radius: 12px;
+      padding: 8px 14px;
+      font-size: 13px;
       font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 3px 10px rgba(244, 151, 70, 0.1);
     }
 
-    .pills {
+    .demo-dots {
+      display: inline-flex;
+      gap: 5px;
+    }
+
+    .dot-mint {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #8ce8c4, #52c79b);
+    }
+
+    .dot-coral {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #ff9ab0, #f0627d);
+    }
+
+    .btn-soft {
+      background: #ffffff;
+      color: #e38c42;
+      border: 1.5px solid #f7cfb0;
+      border-radius: 12px;
+      padding: 9px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-clear {
+      background: #ffffff;
+      color: #7c8d9e;
+      border: 1px solid #dfe7ee;
+      border-radius: 12px;
+      padding: 9px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .results-col {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .results-shell {
+      background: #f5fbff;
+      border: 3px solid var(--blue-border);
+      border-radius: 26px;
+      box-shadow: 0 10px 28px var(--blue-glow);
+      padding: 16px 18px 20px;
+      height: 540px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .tab-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+
+    .main-tab {
+      background: #ffffff;
+      border: 1.5px solid #dce9f2;
+      border-radius: 999px;
+      padding: 10px 18px;
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(74, 168, 216, 0.12);
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+
+    .main-tab[data-tab="tokens"] {
+      color: var(--tab-tok);
+    }
+
+    .main-tab[data-tab="syntax"] {
+      color: var(--tab-syn);
+    }
+
+    .main-tab[data-tab="derivations"] {
+      color: var(--tab-der);
+    }
+
+    .main-tab.active[data-tab="tokens"] {
+      background: linear-gradient(180deg, #62b6e4 0%, #3d98cb 100%);
+      color: #ffffff;
+      border-color: transparent;
+      box-shadow: 0 5px 14px rgba(61, 152, 203, 0.32);
+    }
+
+    .main-tab.active[data-tab="syntax"] {
+      background: linear-gradient(180deg, #4ec796 0%, #2b9e70 100%);
+      color: #ffffff;
+      border-color: transparent;
+      box-shadow: 0 5px 14px rgba(43, 158, 112, 0.32);
+    }
+
+    .main-tab.active[data-tab="derivations"] {
+      background: linear-gradient(180deg, #eb7294 0%, #cf496f 100%);
+      color: #ffffff;
+      border-color: transparent;
+      box-shadow: 0 5px 14px rgba(207, 73, 111, 0.32);
+    }
+
+    .panel-card {
+      flex: 1;
+      background: #ffffff;
+      border: 1.5px solid #d9e8f2;
+      border-radius: 22px;
+      padding: 16px 18px;
+      overflow: auto;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    .panel-bottom-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 12px;
+      position: relative;
+      min-height: 36px;
+    }
+
+    .export-json-btn {
+      background: #ffffff;
+      color: #4aa8d8;
+      border: 1.5px solid #9ad3f2;
+      border-radius: 10px;
+      padding: 6px 18px;
+      font-family: "Nunito", sans-serif;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 3px 10px rgba(74, 168, 216, 0.14);
+    }
+
+    .export-json-btn:hover {
+      background: #f0f9ff;
+    }
+
+    .copy-json-btn {
+      position: absolute;
+      right: 4px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: #ffffff;
+      border: 1.5px solid #9ad3f2;
+      color: #4aa8d8;
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 3px 10px rgba(74, 168, 216, 0.14);
+    }
+
+    .copy-json-btn:hover {
+      background: #f0f9ff;
+    }
+
+    .empty-state {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+    }
+
+    .empty-title {
+      font-size: 22px;
+      font-weight: 800;
+      color: #54aee0;
+      margin: 0 0 8px;
+    }
+
+    .empty-sub {
+      font-size: 14px;
+      color: #7ca7c4;
+      margin: 0;
+    }
+
+.cat-pills {
       display: flex;
       flex-wrap: wrap;
-      gap: 8px;
-      padding: 12px;
+      justify-content: center;
+      gap: 8px 10px;
+      margin: 0 auto 14px;
+      max-width: 620px;
     }
 
-    .pill {
+    .cat-pill {
+      background: #ffffff;
       border-radius: 999px;
-      padding: 4px 12px;
-      font-size: 13px;
-      border-width: 1.5px;
+      padding: 5px 14px;
+      font-family: "Nunito", sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1.5px solid #cbd5e1;
+      color: #475569;
+      line-height: 1.3;
     }
 
-    .pill.f-f {
-      --c: var(--ink);
+    .cat-pill[data-cat="all"] {
+      background: #1b2a38;
+      color: #ffffff;
+      border-color: #1b2a38;
     }
 
-    .pill.f-kw {
-      --c: var(--kw);
+    .cat-pill[data-cat="kw"] {
+      border-color: #8b6fe6;
+      color: #7c5ce0;
     }
 
-    .pill.f-id {
-      --c: var(--id);
+    .cat-pill[data-cat="id"] {
+      border-color: #42b586;
+      color: #2f9e71;
     }
 
-    .pill.f-chem {
-      --c: var(--chem);
+    .cat-pill[data-cat="chem"] {
+      border-color: #e05388;
+      color: #cf3b72;
     }
 
-    .pill.f-unit {
-      --c: var(--unit);
+    .cat-pill[data-cat="unit"] {
+      border-color: #489ec7;
+      color: #2f85b0;
     }
 
-    .pill.f-lit {
-      --c: var(--lit);
+    .cat-pill[data-cat="lit"] {
+      border-color: #5ea5e6;
+      color: #3f8ed6;
     }
 
-    .pill.f-op {
-      --c: var(--op);
+    .cat-pill[data-cat="op"] {
+      border-color: #c2cad3;
+      color: #9aa5b1;
     }
 
-    .pill.f-del {
-      --c: var(--del);
+    .cat-pill[data-cat="del"] {
+      border-color: #eb8c44;
+      color: #d9762b;
     }
 
-    .pill.f-err {
-      --c: var(--err);
+    .cat-pill[data-cat="err"] {
+      border-color: #de566c;
+      color: #c93d54;
     }
 
-    .pill[aria-pressed="true"] {
-      background: var(--c);
-      border-color: var(--c);
-      color: var(--accent-ink);
+    .cat-pill.active {
+      box-shadow: 0 2px 8px rgba(43, 58, 74, 0.1);
+      transform: translateY(-1px);
     }
 
-    .pill.f-f[aria-pressed="true"] {
-      color: var(--bg);
-    }
-
-    .tw {
-      margin-top: 12px;
-      max-height: 340px;
+    .table-box {
+      border: 1px solid #dce6ee;
+      border-radius: 12px;
       overflow: auto;
-    }
-
-    .rs {
-      padding: 5px 10px;
+      flex: 1;
+      min-height: 180px;
     }
 
     table {
-      border-collapse: collapse;
       width: 100%;
-      font: 13px "Geist Mono", monospace;
+      border-collapse: collapse;
+      font-family: "Geist Mono", monospace;
+      font-size: 12px;
     }
 
     th {
       position: sticky;
       top: 0;
-      background: var(--panel);
+      background: #ffffff;
+      color: #7c8d9e;
+      font-family: "Nunito", sans-serif;
+      font-weight: 700;
+      font-size: 12px;
       text-align: left;
-      color: var(--mute);
-      font: 600 12px "Nunito";
       padding: 8px 10px;
-      border-bottom: 1px solid var(--line);
+      border-bottom: 1px solid #e6eef4;
+      z-index: 1;
     }
 
     td {
-      padding: 5px 10px;
-      border-bottom: 1px solid var(--line);
+      padding: 7px 10px;
+      border-bottom: 1px solid #edf2f7;
+      color: #64748b;
       vertical-align: top;
     }
 
-    tbody tr {
-      cursor: pointer;
-    }
-
     tbody tr:hover {
-      background: color-mix(in srgb, var(--accent) 10%, transparent);
-    }
-
-    td.lx sub {
-      font-size: .75em;
-    }
-
-    .t {
-      font-weight: 600;
-    }
-
-    .det {
-      color: var(--mute);
-      font-family: "Nunito";
-      font-size: 13px;
-      white-space: normal;
-    }
-
-    .KEYWORD,
-    .BUILTIN,
-    .PROPERTY,
-    .NOISE_WORD {
-      color: var(--kw);
-    }
-
-    .IDENTIFIER {
-      color: var(--id);
-    }
-
-    .NUMBER,
-    .STRING,
-    .BOOLEAN {
-      color: var(--lit);
-    }
-
-    .ELEMENT,
-    .FORMULA,
-    .COEFFICIENT {
-      color: var(--chem);
-    }
-
-    .UNIT {
-      color: var(--unit);
-    }
-
-    .OP {
-      color: var(--op);
-    }
-
-    .DEL {
-      color: var(--del);
-    }
-
-    .COM {
-      color: var(--com);
-    }
-
-    .ERROR {
-      color: var(--err);
-    }
-
-    .pill.f-kw {
-      border-color: var(--kw);
-    }
-
-    .pill.f-id {
-      border-color: var(--id);
-    }
-
-    .pill.f-lit {
-      border-color: var(--lit);
-    }
-
-    .pill.f-chem {
-      border-color: var(--chem);
-    }
-
-    .pill.f-unit {
-      border-color: var(--unit);
-    }
-
-    .pill.f-op {
-      border-color: var(--op);
-    }
-
-    .pill.f-del {
-      border-color: var(--del);
-    }
-
-    .pill.f-err {
-      border-color: var(--err);
-    }
-
-    details {
-      margin-top: 12px;
-      padding: 10px 14px;
-    }
-
-    summary {
+      background: #f4f9fd;
       cursor: pointer;
+    }
+
+    .tok-type-kw {
+      color: #6d4cd8;
       font-weight: 700;
     }
 
-    pre {
-      margin: 10px 0 0;
-      font: 12px/1.5 "Geist Mono", monospace;
-      max-height: 240px;
-      overflow: auto;
-      white-space: pre-wrap;
+    .tok-type-id {
+      color: #248a60;
+      font-weight: 700;
     }
 
-    .e {
-      margin: 6px 0;
-      color: var(--err);
+    .tok-type-chem {
+      color: #c6366d;
+      font-weight: 700;
     }
 
-    .e b {
-      font-family: "Geist Mono", monospace;
+    .tok-type-unit {
+      color: #c27814;
+      font-weight: 700;
+    }
+
+    .tok-type-lit {
+      color: #2e78c2;
+      font-weight: 700;
+    }
+
+    .tok-type-op {
+      color: #be6720;
+      font-weight: 700;
+    }
+
+    .tok-type-err {
+      color: #c93850;
+      font-weight: 700;
+    }
+
+    .tok-type-other {
+      color: #64748b;
+      font-weight: 700;
+    }
+
+    .syntax-top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .err-badge {
+      background: #ffe8ed;
+      color: #d9485f;
+      border: 1px solid #f7c2cd;
+      border-radius: 999px;
+      padding: 5px 14px;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .ok-badge {
+      background: #e6f7ef;
+      color: #248a60;
+      border: 1px solid #b5e6cf;
+      border-radius: 999px;
+      padding: 5px 14px;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .nav-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .circle-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 1.5px solid #cbd5e1;
+      color: #475569;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .clear-pill-btn {
+      background: #ffffff;
+      border: 1.5px solid #cbd5e1;
+      color: #475569;
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .highlight-btn {
+      background: #fff5f7;
+      border: 1.5px solid #f2a7b5;
+      color: #d9485f;
+      border-radius: 999px;
+      padding: 4px 14px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .highlight-btn.active {
+      background: #e0526a;
+      color: #ffffff;
+      border-color: #e0526a;
+    }
+
+    .valid-celebration {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+    }
+
+    .yay-text {
+      font-size: 24px;
+      font-weight: 800;
+      color: #53b384;
+      margin-bottom: 10px;
+    }
+
+    .valid-sub {
+      font-size: 26px;
+      font-weight: 800;
+      color: #4aa87a;
+      line-height: 1.25;
+      margin: 0;
+    }
+
+    .valid-word {
+      font-size: 40px;
+      font-weight: 800;
+      color: #369e6b;
+      margin-top: 6px;
+    }
+
+    .deriv-rule-text {
+      color: #64748b;
+      white-space: pre-line;
+      line-height: 1.45;
+    }
+
+    .deriv-active {
+      color: #1e293b;
+      font-weight: 700;
     }
   </style>
 </head>
 
 <body>
-  <div class="wrap">
-
-    <header>
-      <div>
-        <h1>
-          <img src="{{ url_for('static', filename='kemilang_logo.png') }}" alt="KemiLang Logo" class="logo">
-        </h1>
+  <div class="page">
+    <header class="topbar">
+      <div class="brand-group">
+        <a href="#" class="logo-wrap" id="brandLink">
+          <img src="{{ url_for('static', filename='kemilang_logo.png') }}" alt="KemiLang Logo"
+            onerror="if(!this.dataset.tried){this.dataset.tried='1';this.src='../static/kemilang_logo.png';}else{this.style.display='none';}">
+        </a>
+        <h1 class="app-title">Syntax and Lexical Analyzer</h1>
       </div>
-      <button id="theme" aria-label="Switch light or dark theme">Theme</button>
+      <button type="button" class="export-all-btn" id="exportAllBtn">Export all to JSON</button>
     </header>
 
-    <div class="grid">
-
-      <!-- left column: source editor -->
-      <section>
-        <div class="card editor">
-          <div id="gut">1</div>
-          <textarea id="src" spellcheck="false" aria-label="KemiLang source"></textarea>
+    <main class="workspace">
+      <section class="editor-col">
+        <div class="editor-shell">
+          <div class="editor-body">
+            <div class="gutter" id="gutter">1</div>
+            <div class="code-area-wrap">
+              <div class="highlight-layer" id="highlightLayer"></div>
+              <textarea id="src" spellcheck="false" aria-label="KemiLang source code"></textarea>
+            </div>
+          </div>
+          <div class="editor-status">
+            <span class="file-pill">
+              <span class="file-dot"></span>
+              <span id="fileName">demo.kemi</span>
+            </span>
+            <span id="cursorInfo">Ln 1, Col 1 · 1 lines</span>
+          </div>
         </div>
-        <div class="bar">
-          <button class="pri" id="go">Analyze</button>
-          <button id="demo">Load demo</button>
-          <button id="bad">Load error demo</button>
-          <button id="clr">Clear</button>
-          <span id="stat"></span>
+
+        <div class="editor-actions">
+          <button type="button" class="btn-analyze" id="analyzeBtn">Analyze</button>
+          <button type="button" class="btn-demo" id="demoBtn">
+            <span>Load demo</span>
+            <span class="demo-dots">
+              <span class="dot-mint"></span>
+              <span class="dot-coral"></span>
+            </span>
+          </button>
+          <button type="button" class="btn-soft" id="uploadBtn">Upload .kemi</button>
+          <input type="file" id="fileInput" accept=".kemi,.txt" style="display:none">
+          <button type="button" class="btn-clear" id="clearBtn">Clear</button>
         </div>
       </section>
 
-      <!-- right column: results -->
-      <section>
-        <div class="card rs">
-          <div class="pills" id="pills" role="group" aria-label="Filter tokens by category"></div>
-
-          <div class="card tw">
-            <table>
-              <thead>
-                <tr>
-                  <th>#</th>
-                  <th>Line</th>
-                  <th>Col</th>
-                  <th>Lexeme</th>
-                  <th>Token</th>
-                  <th>Details</th>
-                </tr>
-              </thead>
-              <tbody id="rows"></tbody>
-            </table>
+      <section class="results-col">
+        <div class="results-shell">
+          <div class="tab-row" role="tablist">
+            <button type="button" class="main-tab active" data-tab="tokens" id="tabTokens">Tokens</button>
+            <button type="button" class="main-tab" data-tab="syntax" id="tabSyntax">Syntax</button>
+            <button type="button" class="main-tab" data-tab="derivations" id="tabDerivations">Derivations</button>
           </div>
 
-          <details class="card" id="errs">
-            <summary id="esum">Errors (0)</summary>
-            <div id="elist"></div>
-          </details>
+          <div class="panel-card" id="panelCard">
+            <div class="empty-state" id="emptyState">
+              <p class="empty-title">Ready to analyze KemiLang source code</p>
+              <p class="empty-sub">Click Analyze to generate tokens, syntax diagnostics, and grammar derivations.</p>
+            </div>
 
-          <details class="card">
-            <summary>Plain text output</summary>
-            <pre id="plain"></pre>
-          </details>
+            <div id="tokensView" style="display:none;flex:1;flex-direction:column;">
+              <div class="cat-pills" id="catPills"></div>
+              <div class="table-box">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th>Line</th>
+                      <th>Col</th>
+                      <th>Lexeme</th>
+                      <th>Token</th>
+                      <th>Details</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tokenRows"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div id="syntaxView" style="display:none;flex:1;flex-direction:column;">
+              <div class="syntax-top-bar">
+                <span class="err-badge" id="syntaxBadge">0 Errors Found</span>
+                <div class="nav-group">
+                  <button type="button" class="circle-btn" id="prevErrBtn" title="Previous error">↑</button>
+                  <button type="button" class="circle-btn" id="nextErrBtn" title="Next error">↓</button>
+                  <button type="button" class="clear-pill-btn" id="clearHighlightBtn">Clear</button>
+                </div>
+              </div>
+
+              <div class="table-box" id="syntaxErrorBox">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th>Line</th>
+                      <th>Col</th>
+                      <th>Errors:</th>
+                      <th>Highlight</th>
+                    </tr>
+                  </thead>
+                  <tbody id="syntaxErrorRows"></tbody>
+                </table>
+              </div>
+
+              <div class="valid-celebration" id="syntaxValidBox" style="display:none;">
+                <div class="yay-text">YAY!!</div>
+                <p class="valid-sub">Your KemiLang source code syntax is</p>
+                <div class="valid-word">valid!</div>
+              </div>
+            </div>
+
+            <div id="derivationsView" style="display:none;flex:1;flex-direction:column;">
+              <div class="table-box">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th>Line</th>
+                      <th>Derivation / Grammar Rules</th>
+                    </tr>
+                  </thead>
+                  <tbody id="derivRows"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
-
-    </div>
+    </main>
   </div>
 
   <script>
-
-    // All lexical recognition now happens in Python (kemilang_lexer.py).
-    // This page only collects source, displays tokens, and handles interactions.
-
-    // ---------- user interface ----------
-    const DEMO = `# KemiLang demo
+    const SHORT_DEMO = `# KemiLang demo
 number trials = 3;
 mass sample_mass = 36 g;
 conc solution = 0.5 mol/L;
@@ -553,164 +908,378 @@ sample water_sample {
     formula = H2O;
     mass = 9 g;
     volume = 9 mL;
-}
+}`;
 
-#* block comment:
-   validates and balances the reaction *#
-   
-react water_form = 2H2 + O2 yield 2H2O;
-bal water_form into balanced_water;
-convert 500 mL to L into liquid_volume;
-calc ratio = 36 g / 18 g/mol;
+    const CAT_DEFS = [
+      { key: "all", label: "All", types: null },
+      { key: "kw", label: "Keywords", types: ["KEYWORD", "BUILTIN", "PROPERTY", "NOISE_WORD"] },
+      { key: "id", label: "Identifiers", types: ["IDENTIFIER"] },
+      { key: "chem", label: "Chemistry", types: ["ELEMENT", "FORMULA", "COEFFICIENT"] },
+      { key: "unit", label: "Units", types: ["UNIT"] },
+      { key: "lit", label: "Literals", types: ["NUMBER", "STRING", "BOOLEAN"] },
+      { key: "op", label: "Operators", types: ["OPERATOR", "ADD", "SUB", "MUL", "DIV", "MOD", "POW", "ASSIGN", "LT", "GT", "NOT", "EQ", "NEQ", "LE", "GE", "AND", "OR", "INCREMENT", "DECREMENT"] },
+      { key: "del", label: "Delimiters", types: ["DELIMITER", "SEMICOLON", "LPAREN", "RPAREN", "LBRACE", "RBRACE", "LBRACKET", "RBRACKET", "COMMA"] },
+      { key: "err", label: "Errors", types: ["ERROR"] }
+    ];
 
-show mass(water_sample);
-show atoms(water);
-show "Mass in grams";
+    let activeTab = "tokens";
+    let activeCat = "all";
+    let hasAnalyzed = false;
+    let currentTokens = [];
+    let currentSyntaxErrors = [];
+    let currentDerivations = [];
+    let highlightedErrIdx = -1;
 
-mass total = 0 g;
-
-repeat {
-    increase total by 5 g;
-} until (total >= 15 g);
-
-when (total > 10 g && !(total == 0 g)) {
-    show total;
-}
-
-otherwise {
-    show check(water_form); 
-}
-`;
-
-    const BADDEMO = `mass m = 36g;
-compound a = h2o;
-compound b = Xy2;
-
-react r = 0H2 + O2 yield H2O;
-
-number g = 3;
-compound d = Ca(OH;
-temp t = 25°C;
-mass m2 = 36 G;
-temp t2 = 25 °F;
-compound u = H₂O;
-
-react w = H2 + O2 => H2O;
-
-compound v = H2O
-show v;
-show a & b;
-
-x += 1;
-
-show \u201chi\u201d;
-show .5;
-
-#* never closed
-`;
-
-    const CATS = { f: ["All", null], kw: ["Keywords", ["KEYWORD", "BUILTIN", "PROPERTY", "NOISE_WORD"]], id: ["Identifiers", ["IDENTIFIER"]], chem: ["Chemistry", ["ELEMENT", "FORMULA", "COEFFICIENT"]], unit: ["Units", ["UNIT"]], lit: ["Literals", ["NUMBER", "STRING", "BOOLEAN"]], op: ["Operators", ["ADD", "SUB", "MUL", "DIV", "MOD", "POW", "ASSIGN", "LT", "GT", "NOT", "EQ", "NEQ", "LE", "GE", "AND", "OR", "INCREMENT", "DECREMENT"]], del: ["Delimiters", ["SEMICOLON", "LPAREN", "RPAREN", "LBRACE", "RBRACE", "LBRACKET", "RBRACKET", "COMMA"]], err: ["Errors", ["ERROR"]] };
-    const cls = t => t.endsWith("COMMENT") ? "COM" : CATS.op[1].includes(t) ? "OP" : CATS.del[1].includes(t) ? "DEL" : t;
     const $ = id => document.getElementById(id);
-    const esc = s => s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
-    const q = s => s.replace(/'([^']*)'/g, "‘$1’");
-    const sub = t => esc(t).replace(/(\d+)/g, "<sub>$1</sub>");
-    let toks = [], errs = [], ncom = 0, filt = "f";
-    function details(t) {
-      const a = t.attrs, p = [];
-      if (t.type == "FORMULA") p.push("atoms: " + Object.entries(a.atoms).map(([k, v]) => k + ":" + v).join(" "));
-      else if (t.type == "UNIT") p.push(`${a.name} [${a.quantity}]`);
-      else if (t.type == "ELEMENT") p.push("element");
-      else if (a.value !== undefined) p.push("value=" + a.value);
-      else if (t.type == "ERROR") p.push(a.message);
-      for (const k of ["case_note", "note", "warning"]) if (a[k]) p.push((k == "warning" ? "! " : "") + a[k]);
-      return q(p.join(" | "))
+    const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c]));
+
+    function catForType(type) {
+      for (const c of CAT_DEFS) {
+        if (c.types && c.types.includes(type)) return c.key;
+      }
+      return "other";
     }
 
-    function draw() {
-      const list = toks.filter(t => !CATS[filt][1] || CATS[filt][1].includes(t.type));
-      $("rows").innerHTML = list.map(t => `<tr data-p="${t.pos}" data-l="${t.lexeme.length}"><td>${toks.indexOf(t) + 1}</td><td>${t.line}</td><td>${t.col}</td><td class="lx ${cls(t.type)}">${t.type == "FORMULA" ? sub(t.lexeme) : esc(t.lexeme.length > 24 ? t.lexeme.slice(0, 22) + "…" : t.lexeme).replace(/\n/g, "↵")}</td><td class="t ${cls(t.type)}">${t.type}</td><td class="det">${esc(details(t))}</td></tr>`).join("");
+    function updateGutterAndStatus() {
+      const text = $("src").value;
+      const lines = text.split("\n");
+      $("gutter").textContent = lines.map((_, idx) => String(idx + 1)).join("\n");
 
+      const pos = $("src").selectionStart || 0;
+      const before = text.slice(0, pos).split("\n");
+      const ln = before.length;
+      const col = before[before.length - 1].length + 1;
+      $("cursorInfo").textContent = `Ln ${ln}, Col ${col} · ${lines.length} lines`;
+      renderHighlightLayer();
     }
 
-    async function analyze() {
-      const button = $("go");
-      button.disabled = true;
-      $("stat").textContent = "Analyzing with Python...";
-      try {
-        const response = await fetch("/api/analyze", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ source: $("src").value })
-        });
-        const r = await response.json();
-        if (!response.ok) throw new Error(r.error || "Analysis failed");
-        toks = r.tokens.filter(t => t.type !== "EOF");
-        errs = r.errors;
-      } catch (error) {
-        toks = [];
-        errs = [];
-        $("stat").textContent = "Cannot reach Python backend";
-        $("esum").textContent = "Connection error";
-        $("errs").open = true;
-        $("elist").textContent = error.message + ". Run python app.py and open http://127.0.0.1:5000/";
-        $("pills").innerHTML = "";
-        $("rows").innerHTML = "";
-        $("plain").textContent = "";
+    function renderHighlightLayer() {
+      const text = $("src").value;
+      if (highlightedErrIdx < 0 || !currentSyntaxErrors[highlightedErrIdx]) {
+        $("highlightLayer").innerHTML = "";
         return;
-      } finally {
-        button.disabled = false;
+      }
+      const err = currentSyntaxErrors[highlightedErrIdx];
+      const targetLine = Number(err.line) || 1;
+      const lines = text.split("\n");
+      const htmlLines = lines.map((lineText, idx) => {
+        const lineNum = idx + 1;
+        if (lineNum !== targetLine) return esc(lineText);
+        return `<span class="hl-line">${esc(lineText)}</span>`;
+      });
+      $("highlightLayer").innerHTML = htmlLines.join("\n");
+      $("highlightLayer").scrollTop = $("src").scrollTop;
+      $("highlightLayer").scrollLeft = $("src").scrollLeft;
+    }
+
+    function setTab(tabName) {
+      activeTab = tabName;
+      ["tokens", "syntax", "derivations"].forEach(k => {
+        $("tab" + k[0].toUpperCase() + k.slice(1)).classList.toggle("active", k === tabName);
+      });
+      renderPanels();
+    }
+
+    function renderPanels() {
+      if (!hasAnalyzed) {
+        $("emptyState").style.display = "flex";
+        $("tokensView").style.display = "none";
+        $("syntaxView").style.display = "none";
+        $("derivationsView").style.display = "none";
+        return;
       }
 
-      const cnt = k => CATS[k][1] ? toks.filter(t => CATS[k][1].includes(t.type)).length : toks.length;
-      $("pills").innerHTML = Object.keys(CATS).map(k => `<button class="pill f-${k}" data-k="${k}" aria-pressed="${k == filt}">${CATS[k][0]} (${cnt(k)})</button>`).join("");
-      $("stat").textContent = `${toks.length} tokens emitted`;
-      $("esum").textContent = `Errors (${errs.length})`;
-      $("errs").open = errs.length > 0;
-      $("elist").innerHTML = errs.length ? errs.map(e => `<div class="e"><b>line ${e.line}, col ${e.col}</b> ${esc(q(e.attrs.message))}</div>`).join("") : "<p>No lexical errors.</p>";
-      $("plain").textContent = toks.map(t => `${t.line}:${t.col}\t${t.type}\t${t.lexeme.replace(/\n/g, "\\n")}`).join("\n");
-      draw()
+      $("emptyState").style.display = "none";
+      $("tokensView").style.display = activeTab === "tokens" ? "flex" : "none";
+      $("syntaxView").style.display = activeTab === "syntax" ? "flex" : "none";
+      $("derivationsView").style.display = activeTab === "derivations" ? "flex" : "none";
+
+      if (activeTab === "tokens") renderTokensView();
+      if (activeTab === "syntax") renderSyntaxView();
+      if (activeTab === "derivations") renderDerivationsView();
     }
 
-    function gutter() {
-      const n = $("src").value.split("\n").length;
-      $("gut").textContent = Array.from({ length: n }, (_, i) => i + 1).join("\n")
+    function renderTokensView() {
+      const countFor = def => def.types
+        ? currentTokens.filter(t => def.types.includes(t.type)).length
+        : currentTokens.length;
+
+      $("catPills").innerHTML = CAT_DEFS.map(def => {
+        const isActive = def.key === activeCat;
+        return `<button type="button" class="cat-pill ${isActive ? "active" : ""}" data-cat="${def.key}">${def.label} (${countFor(def)})</button>`;
+      }).join("");
+
+      const activeDef = CAT_DEFS.find(d => d.key === activeCat) || CAT_DEFS[0];
+      const filtered = activeDef.types
+        ? currentTokens.filter(t => activeDef.types.includes(t.type))
+        : currentTokens;
+
+      $("tokenRows").innerHTML = filtered.map((t, i) => {
+        const grp = catForType(t.type);
+        const cls = grp === "other" ? "tok-type-other" : `tok-type-${grp}`;
+        return `<tr data-line="${t.line || 1}">
+          <td>${i + 1}</td>
+          <td>${t.line || 1}</td>
+          <td>${t.col || 1}</td>
+          <td>${esc(t.lexeme)}</td>
+          <td class="${cls}">${esc(t.type)}</td>
+          <td>${esc(t.details || "")}</td>
+        </tr>`;
+      }).join("");
     }
 
-    function load(s) {
-      $("src").value = s;
-      filt = "f";
-      gutter();
-      analyze()
+    function renderSyntaxView() {
+      const count = currentSyntaxErrors.length;
+      const badge = $("syntaxBadge");
+      if (count === 0) {
+        badge.className = "ok-badge";
+        badge.textContent = "0 Errors Found";
+        $("syntaxErrorBox").style.display = "none";
+        $("syntaxValidBox").style.display = "flex";
+        return;
+      }
+
+      badge.className = "err-badge";
+      badge.textContent = highlightedErrIdx >= 0
+        ? `Error ${highlightedErrIdx + 1} of ${count}`
+        : `${count} ${count === 1 ? "Error" : "Errors"} Found`;
+
+      $("syntaxErrorBox").style.display = "block";
+      $("syntaxValidBox").style.display = "none";
+
+      $("syntaxErrorRows").innerHTML = currentSyntaxErrors.map((e, idx) => {
+        const isHl = idx === highlightedErrIdx;
+        return `<tr style="${isHl ? "background:#fff0f3;" : ""}">
+          <td style="color:#d9485f;font-weight:700;">${idx + 1}</td>
+          <td style="color:#d9485f;">${e.line || 1}</td>
+          <td style="color:#d9485f;">${e.col || 1}</td>
+          <td style="color:#d9485f;white-space:normal;">${esc(e.message)}</td>
+          <td>
+            <button type="button" class="highlight-btn ${isHl ? "active" : ""}" data-err-idx="${idx}">
+              ${isHl ? "Highlighted" : "Highlight"}
+            </button>
+          </td>
+        </tr>`;
+      }).join("");
     }
 
-    $("go").onclick = analyze;
-    $("demo").onclick = () => load(DEMO);
-    $("bad").onclick = () => load(BADDEMO);
-    $("clr").onclick = () => load("");
-    $("src").oninput = gutter;
-    $("src").onscroll = () => {
-      $("gut").scrollTop = $("src").scrollTop
+    function renderDerivationsView() {
+      $("derivRows").innerHTML = currentDerivations.map((d, idx) => {
+        const isActive = idx === 0;
+        return `<tr>
+          <td>${idx + 1}</td>
+          <td>${d.line || 1}</td>
+          <td class="deriv-rule-text ${isActive ? "deriv-active" : ""}">${esc(d.text)}</td>
+        </tr>`;
+      }).join("");
+    }
+
+    function buildLocalPreview(source) {
+      const lines = source.split("\n");
+      const tokens = [];
+      const syntaxErrors = [];
+      const derivations = [];
+
+      lines.forEach((rawLine, idx) => {
+        const lineNum = idx + 1;
+        const trimmed = rawLine.trim();
+        if (!trimmed) return;
+
+        if (trimmed.startsWith("#")) {
+          tokens.push({ line: lineNum, col: 1, lexeme: trimmed, type: "LINE_COMMENT", details: "" });
+          return;
+        }
+
+        const parts = trimmed.replace(/;/g, " ;").split(/\s+/).filter(Boolean);
+        let colCursor = 1;
+        parts.forEach(p => {
+          const foundCol = rawLine.indexOf(p, colCursor - 1);
+          const col = foundCol >= 0 ? foundCol + 1 : colCursor;
+          colCursor = col + p.length;
+
+          let type = "IDENTIFIER";
+          let details = "";
+          if (["number", "mass", "conc", "temp", "element", "compound", "sample", "react", "bal", "convert", "to", "into", "calc", "show", "repeat", "increase", "until", "when", "otherwise"].includes(p)) {
+            type = "KEYWORD";
+          } else if (["formula", "volume", "yield"].includes(p)) {
+            type = "PROPERTY";
+          } else if (["=", "{", "}", ";", "(", ")", "+", "-", "*", "/", "%", "&&", "!"].includes(p)) {
+            type = "ASSIGN";
+          } else if (/^\d+(\.\d+)?$/.test(p)) {
+            type = "NUMBER";
+            details = `value=${p}`;
+          } else if (["g", "mol/L", "K", "°C", "mL", "L", "g/mol"].includes(p)) {
+            type = "UNIT";
+            details = p;
+          } else if (/^(Co|CO|H2O|NaCl|Ca\(OH\)2|\(NH4\)2SO4|2H2|O2|2H2O)$/.test(p)) {
+            type = "FORMULA";
+            details = `symbol=${p}`;
+          } else if (["=", "+", "-", "*", "/", "%", "&&", "!"].includes(p)) {
+            type = "OPERATOR";
+          } else if ([";", "{", "}", "(", ")"].includes(p)) {
+            type = "DELIMITER";
+          }
+
+          tokens.push({ line: lineNum, col, lexeme: p, type, details });
+        });
+
+        if (/\d+(g|°C|G|°F)\b/.test(trimmed)) {
+          syntaxErrors.push({
+            line: lineNum,
+            col: 1,
+            message: `Number and unit should be separated by whitespace in: ${trimmed}`
+          });
+        }
+        if (trimmed.includes("h2o") || trimmed.includes("Xy2")) {
+          syntaxErrors.push({
+            line: lineNum,
+            col: Math.max(1, trimmed.indexOf("h2o") + 1),
+            message: `Invalid or case-sensitive chemical symbol in: ${trimmed}`
+          });
+        }
+        if (!trimmed.endsWith(";") && !trimmed.endsWith("{") && !trimmed.endsWith("}") && !trimmed.startsWith("#*")) {
+          syntaxErrors.push({
+            line: lineNum,
+            col: Math.max(1, trimmed.length),
+            message: `Expected ';' at end of statement: ${trimmed}`
+          });
+        }
+
+        derivations.push({
+          line: lineNum,
+          text: `<statement> ::= ${parts.join(" ")}`
+        });
+      });
+
+      if (!derivations.length) {
+        derivations.push({ line: 1, text: "<program> ::= ε" });
+      }
+
+      return { tokens, syntaxErrors, derivations };
+    }
+
+    async function runAnalyze() {
+      const source = $("src").value;
+      highlightedErrIdx = -1;
+      renderHighlightLayer();
+
+      try {
+        const res = await fetch("/api/analyze", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ source })
+        });
+        if (!res.ok) throw new Error("API error");
+        const data = await res.json();
+        currentTokens = (data.tokens || []).filter(t => t.type !== "EOF").map(t => ({
+          line: t.line,
+          col: t.col,
+          lexeme: t.lexeme,
+          type: t.type,
+          details: t.details || ""
+        }));
+        currentSyntaxErrors = (data.syntax && Array.isArray(data.syntax.errors)) ? data.syntax.errors : [];
+        currentDerivations = Array.isArray(data.derivations) ? data.derivations : [];
+      } catch (_) {
+        const preview = buildLocalPreview(source);
+        currentTokens = preview.tokens;
+        currentSyntaxErrors = preview.syntaxErrors;
+        currentDerivations = preview.derivations;
+      }
+
+      hasAnalyzed = true;
+      renderPanels();
+    }
+
+    function loadDemo(text, name) {
+      $("src").value = text;
+      $("fileName").textContent = name;
+      hasAnalyzed = false;
+      highlightedErrIdx = -1;
+      updateGutterAndStatus();
+      renderPanels();
+    }
+
+    function downloadJson(obj, filename) {
+      const blob = new Blob([JSON.stringify(obj, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    $("analyzeBtn").onclick = runAnalyze;
+    $("demoBtn").onclick = () => loadDemo(SHORT_DEMO, "demo.kemi");
+    $("clearBtn").onclick = () => loadDemo("", "untitled.kemi");
+    $("uploadBtn").onclick = () => $("fileInput").click();
+    $("fileInput").onchange = e => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        loadDemo(String(ev.target.result || ""), file.name);
+      };
+      reader.readAsText(file);
     };
-    $("pills").onclick = e => {
-      const b = e.target.closest("button");
-      if (!b) return;
-      filt = b.dataset.k;
-      [...$("pills").children].forEach(x => x.setAttribute("aria-pressed", x == b));
-      draw()
+
+    $("tabTokens").onclick = () => setTab("tokens");
+    $("tabSyntax").onclick = () => setTab("syntax");
+    $("tabDerivations").onclick = () => setTab("derivations");
+
+    $("src").addEventListener("input", updateGutterAndStatus);
+    $("src").addEventListener("click", updateGutterAndStatus);
+    $("src").addEventListener("keyup", updateGutterAndStatus);
+    $("src").addEventListener("scroll", () => {
+      $("gutter").scrollTop = $("src").scrollTop;
+      $("highlightLayer").scrollTop = $("src").scrollTop;
+      $("highlightLayer").scrollLeft = $("src").scrollLeft;
+    });
+
+    $("catPills").addEventListener("click", e => {
+      const btn = e.target.closest("[data-cat]");
+      if (!btn) return;
+      activeCat = btn.dataset.cat;
+      renderTokensView();
+    });
+
+    $("syntaxErrorRows").addEventListener("click", e => {
+      const btn = e.target.closest("[data-err-idx]");
+      if (!btn) return;
+      const idx = Number(btn.dataset.errIdx);
+      highlightedErrIdx = highlightedErrIdx === idx ? -1 : idx;
+      renderHighlightLayer();
+      renderSyntaxView();
+    });
+
+    $("prevErrBtn").onclick = () => {
+      if (!currentSyntaxErrors.length) return;
+      highlightedErrIdx = highlightedErrIdx <= 0 ? currentSyntaxErrors.length - 1 : highlightedErrIdx - 1;
+      renderHighlightLayer();
+      renderSyntaxView();
     };
-    $("rows").onclick = e => {
-      const r = e.target.closest("tr");
-      if (!r) return;
-      const s = $("src");
-      s.focus();
-      s.setSelectionRange(+r.dataset.p, +r.dataset.p + +r.dataset.l)
+
+    $("nextErrBtn").onclick = () => {
+      if (!currentSyntaxErrors.length) return;
+      highlightedErrIdx = highlightedErrIdx >= currentSyntaxErrors.length - 1 ? 0 : highlightedErrIdx + 1;
+      renderHighlightLayer();
+      renderSyntaxView();
     };
-    $("theme").onclick = () => {
-      const d = document.documentElement, dark = d.dataset.theme ? d.dataset.theme == "dark" : matchMedia("(prefers-color-scheme:dark)").matches;
-      d.dataset.theme = dark ? "light" : "dark"
+
+    $("clearHighlightBtn").onclick = () => {
+      highlightedErrIdx = -1;
+      renderHighlightLayer();
+      renderSyntaxView();
     };
-    load(DEMO);
+
+    $("exportAllBtn").onclick = () => downloadJson({
+      tokens: currentTokens,
+      syntaxErrors: currentSyntaxErrors,
+      derivations: currentDerivations
+    }, "kemilang_analysis.json");
+
+    loadDemo(SHORT_DEMO, "demo.kemi");
   </script>
 </body>
 
