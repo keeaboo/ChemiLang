@@ -1,10 +1,3 @@
-"""Chemilang syntax analyzer (single file). Python 3.10+.
-
-Usage:
-    python chemi_parser.py --demo
-    python chemi_parser.py program.chemi
-    python chemi_parser.py --test
-"""
 import argparse
 import sys
 from dataclasses import dataclass, fields, is_dataclass
