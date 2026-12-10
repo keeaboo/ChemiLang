@@ -1,0 +1,138 @@
+
+"""KemiLang parser: program, declarations, and show statements."""
+
+from .error_reporting import fail
+from .expressions import ExpressionRules
+from .parse_tree import branch, repetition, terminal
+from .stream import TokenStream
+
+
+DECLARATION_TYPES = (
+    "NUM_DECL", "MASS_DECL", "MOLE_DECL",
+    "VOL_DECL", "CONC_DECL", "TEMP_DECL",
+    "ELEM_DECL", "COMP_DECL", "BOOL_DECL",
+)
+
+# Recognized grammar statements to implement next.
+PENDING_STATEMENTS = (
+    "SAMPLE_DECL", "CALC_STMT", "SET_STMT",
+    "INC_STMT", "DEC_STMT", "SCALE_STMT",
+    "WHEN_COND", "REP_LOOP", "REACT_CHEMOP",
+    "BAL_CHEMOP", "CONV_CHEMOP",
+)
+
+
+class Parser(ExpressionRules):
+    """Read lexer tokens and construct a grammar parse tree."""
+
+    def __init__(self, tokens, filename="untitled.kemi"):
+        self.stream = TokenStream(tokens)
+        self.filename = filename
+
+    def current(self):
+        """Return the current token's type."""
+        return self.stream.peek().type
+
+    def take(self, token_type, *, context="statement"):
+        """Require one particular token type."""
+        return self.take_one((token_type,), context)
+
+    def take_one(self, token_types, context):
+        """Consume one token from the allowed types."""
+        if self.current() not in token_types:
+            fail(
+                self.stream,
+                list(token_types),
+                context=context,
+                filename=self.filename,
+            )
+
+        return terminal(self.stream.advance())
+
+    def parse(self):
+        """Parse the entire source and verify EOF."""
+        result = self.parse_program()
+
+        if not self.stream.at_end():
+            fail(
+                self.stream,
+                ["EOF"],
+                context="program",
+                filename=self.filename,
+            )
+
+        return result
+
+    # R1: program = { statement }
+    def parse_program(self):
+        statements = []
+
+        while not self.stream.at_end():
+            statements.append([
+                self.parse_statement()
+            ])
+
+        return branch(
+            "program", "R1",
+            repetition("R1.statements", statements),
+        )
+
+    # R2: choose a statement type
+    def parse_statement(self):
+        kind = self.current()
+
+        if kind in DECLARATION_TYPES:
+            result = self.parse_declaration_stmt()
+
+        elif kind == "SHOW_IO":
+            result = self.parse_show_stmt()
+
+        elif kind in PENDING_STATEMENTS:
+            raise NotImplementedError(
+                f"Parsing for {kind} is not implemented yet."
+            )
+
+        else:
+            fail(
+                self.stream,
+                list(DECLARATION_TYPES)
+                + ["SHOW_IO"]
+                + list(PENDING_STATEMENTS),
+                context="statement",
+                filename=self.filename,
+            )
+
+        return branch("statement", "R2", result)
+
+    # R4: typed declaration
+    def parse_declaration_stmt(self):
+        return branch(
+            "declaration_stmt", "R4",
+            self.parse_data_type(),
+            self.take("ID", context="declaration"),
+            self.take("ASSIGN_OP", context="declaration"),
+            self.parse_expression(),
+            self.take("SEMICOL_DL", context="declaration"),
+        )
+
+    # R5: data type
+    def parse_data_type(self):
+        return branch(
+            "data_type", "R5",
+            self.take_one(
+                DECLARATION_TYPES,
+                "data type",
+            ),
+        )
+
+    # R9: show statement
+    def parse_show_stmt(self):
+        return branch(
+            "show_stmt", "R9",
+            self.take("SHOW_IO"),
+            self.parse_expression(),
+            self.take(
+                "SEMICOL_DL",
+                context="show statement",
+            ),
+        )
