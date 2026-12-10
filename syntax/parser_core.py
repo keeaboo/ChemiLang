@@ -6,6 +6,7 @@ from .expressions import ExpressionRules
 from .parse_tree import branch, repetition, terminal
 from .stream import TokenStream
 from .statement_rules import StatementRules, CHANGE_TYPES
+from .control_flow import ControlFlowRules
 
 
 DECLARATION_TYPES = (
@@ -16,12 +17,13 @@ DECLARATION_TYPES = (
 
 # Recognized grammar statements to implement next.
 PENDING_STATEMENTS = (
-    "WHEN_COND", "REP_LOOP", "REACT_CHEMOP",
-    "BAL_CHEMOP", "CONV_CHEMOP",
+    "REACT_CHEMOP",
+    "BAL_CHEMOP",
+    "CONV_CHEMOP",
 )
 
 
-class Parser(ExpressionRules, StatementRules):
+class Parser(ExpressionRules, StatementRules, ControlFlowRules):
     """Read lexer tokens and construct a grammar parse tree."""
 
     def __init__(self, tokens, filename="untitled.kemi"):
@@ -75,8 +77,8 @@ class Parser(ExpressionRules, StatementRules):
             "program", "R1",
             repetition("R1.statements", statements),
         )
-
-    # R2: choose a statement type
+    
+    # R2: identify and parse a statement
     def parse_statement(self):
         kind = self.current()
 
@@ -98,6 +100,12 @@ class Parser(ExpressionRules, StatementRules):
         elif kind in CHANGE_TYPES:
             result = self.parse_change_stmt()
 
+        elif kind == "WHEN_COND":
+            result = self.parse_conditional_stmt()
+
+        elif kind == "REP_LOOP":
+            result = self.parse_repeat_stmt()
+
         elif kind in PENDING_STATEMENTS:
             raise NotImplementedError(
                 f"Parsing for {kind} is not implemented yet."
@@ -107,8 +115,17 @@ class Parser(ExpressionRules, StatementRules):
             fail(
                 self.stream,
                 list(DECLARATION_TYPES)
-                + ["SAMPLE_DECL", "SHOW_IO", "CALC_STMT", "SET_STMT"]
+                + [
+                    "SAMPLE_DECL",
+                    "SHOW_IO",
+                    "CALC_STMT",
+                    "SET_STMT",
+                ]
                 + list(CHANGE_TYPES)
+                + [
+                    "WHEN_COND",
+                    "REP_LOOP",
+                ]
                 + list(PENDING_STATEMENTS),
                 context="statement",
                 filename=self.filename,
