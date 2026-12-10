@@ -1,0 +1,61 @@
+(* KemiLang - proposed lexer-aligned EBNF, revision 2026-12-11.
+   Terminals below are the EXACT output token types of kemilang_lexer.py.
+   EBNF convention: [ X ] optional, { X } zero-or-more, ( ) groups alternatives,
+   | choice, = defines, ; ends a rule. EOF is checked by the parser after R1.
+   Comments and NOISE_WORD tokens must be filtered before parsing.
+   This is a RECONCILED DRAFT; examples and derivations in the existing PDF
+   must be regenerated from this grammar before the document is final. *)
+
+(* R1 *)  <program>          = { <statement> } ;
+(* R2 *)  <statement>        = <declaration_stmt> | <sample_stmt> | <show_stmt>
+                              | <calc_stmt> | <set_stmt> | <change_stmt>
+                              | <conditional_stmt> | <repeat_stmt> | <reaction_stmt>
+                              | <balance_stmt> | <convert_stmt> ;
+(* R3 *)  <block>            = LBRACE_DL { <statement> } RBRACE_DL ;
+(* R4 *)  <declaration_stmt> = <data_type> ID ASSIGN_OP <expression> SEMICOL_DL ;
+(* R5 *)  <data_type>        = NUM_DECL | MASS_DECL | MOLE_DECL | VOL_DECL
+                              | CONC_DECL | TEMP_DECL | ELEM_DECL | COMP_DECL
+                              | BOOL_DECL ;
+(* R6 *)  <sample_stmt>      = SAMPLE_DECL ID LBRACE_DL { <sample_field> } RBRACE_DL ;
+(* R7 *)  <sample_field>     = <property_name> ASSIGN_OP <expression> SEMICOL_DL ;
+(* R8 *)  <property_name>    = FORML_PROP | MASS_PROP | VOL_PROP | MOLE_PROP
+                              | CONC_PROP | TEMP_PROP ;
+(* R9 *)  <show_stmt>        = SHOW_IO <expression> SEMICOL_DL ;
+(* R10 *) <calc_stmt>        = CALC_STMT ID ASSIGN_OP <expression> SEMICOL_DL ;
+(* R11 *) <set_stmt>         = SET_STMT ID ASSIGN_OP <expression> SEMICOL_DL ;
+(* R12 *) <change_stmt>      = ( INC_STMT | DEC_STMT | SCALE_STMT ) ID
+                              BY_CONN <expression> SEMICOL_DL ;
+(* R13 *) <conditional_stmt> = WHEN_COND LPAREN_DL <expression> RPAREN_DL <block>
+                               [ OTHWS_COND <block> ] ;
+(* R14 *) <repeat_stmt>      = REP_LOOP <block> UNT_LOOP LPAREN_DL <expression>
+                              RPAREN_DL SEMICOL_DL ;
+(* R15 *) <reaction_stmt>    = REACT_CHEMOP ID ASSIGN_OP <reaction_side>
+                              YIELD_CHEMOP <reaction_side> SEMICOL_DL ;
+(* R16 *) <reaction_side>    = <species> { ADD_OP <species> } ;
+(* R17 *) <species>          = [ COEFF_LIT ] ( FORML_LIT | ELEM_LIT ) ;
+(* R18 *) <balance_stmt>     = BAL_CHEMOP ID INTO_CONN ID SEMICOL_DL ;
+(* R19 *) <convert_stmt>     = CONV_CHEMOP <expression> TO_CONN <unit>
+                              INTO_CONN ID SEMICOL_DL ;
+(* R20 *) <expression>       = <and_expr> { OR_LOGOP <and_expr> } ;
+(* R21 *) <and_expr>         = <not_expr> { AND_LOGOP <not_expr> } ;
+(* R22 *) <not_expr>         = NOT_LOGOP <not_expr> | <comparison_expr> ;
+(* R23 *) <comparison_expr>  = <sum_expr> [ <rel_op> <sum_expr> ] ;
+(* R24 *) <rel_op>           = EQ_RELOP | NEQ_RELOP | LT_RELOP
+                              | GT_RELOP | LE_RELOP | GE_RELOP ;
+(* R25 *) <sum_expr>         = <product_expr> { ( ADD_OP | SUB_OP ) <product_expr> } ;
+(* R26 *) <product_expr>     = <unary_expr> { ( MUL_OP | DIV_OP | MOD_OP )
+                              <unary_expr> } ;
+(* R27 *) <unary_expr>       = ( ADD_OP | SUB_OP ) <unary_expr> | <power_expr> ;
+(* R28 *) <power_expr>       = <primary> [ POW_OP <unary_expr> ] ;
+(* R29 *) <primary>          = ID | <quantity> | ELEM_LIT | FORML_LIT | STR_LIT
+                              | BOOL_LIT | <function_call>
+                              | LPAREN_DL <expression> RPAREN_DL ;
+(* R30 *) <quantity>         = <numeric_literal> [ <unit> ] ;
+(* R31 *) <function_call>    = <builtin_name> LPAREN_DL <argument_list> RPAREN_DL ;
+(* R32 *) <argument_list>    = <expression> { COMMA_DL <expression> } ;
+(* R33 *) <builtin_name>     = MASS_FUNC | VOL_FUNC | FORML_FUNC | ATOMS_FUNC
+                              | MOLMASS_FUNC | CHECK_FUNC | RNDUP_FUNC | RNDDOWN_FUNC ;
+(* R34 - NEW *) <numeric_literal> = INT_LIT | FLOAT_LIT | SCI_LIT ;
+(* R35 - NEW *) <unit>       = G_UNIT | KG_UNIT | MG_UNIT | ML_UNIT | L_UNIT
+                              | MOL_UNIT | MOLPERL_UNIT | GPERMOL_UNIT | K_UNIT
+                              | CEL_UNIT | FAH_UNIT | KPA_UNIT ;
