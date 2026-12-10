@@ -1,5 +1,5 @@
 (* KemiLang - proposed lexer-aligned EBNF, revision 2026-12-11.
-   Terminals below are the EXACT output token types of kemilang_lexer.py.
+   Terminals below are the EXACT output token types of lexer.py.
    EBNF convention: [ X ] optional, { X } zero-or-more, ( ) groups alternatives,
    | choice, = defines, ; ends a rule. EOF is checked by the parser after R1.
    Comments and NOISE_WORD tokens must be filtered before parsing.
