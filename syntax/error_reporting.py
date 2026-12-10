@@ -8,7 +8,6 @@ from .diagnostics import (
     SyntaxFailure,
 )
 
-
 START_WORDS = (
     "number", "mass", "mole", "vol", "volume",
     "conc", "concentration", "temp", "temperature",
@@ -17,7 +16,6 @@ START_WORDS = (
     "increase", "decrease", "scale", "when",
     "repeat", "react", "bal", "balance", "convert",
 )
-
 
 def fail(
     stream,
@@ -43,6 +41,28 @@ def fail(
             f"function call, or grouped expression, but found {found}."
         )
         code = "KEM-SYN-101"
+
+    elif context == "reaction species":
+        code = "KEM-SYN-105"
+        message = (
+            "Invalid reaction species: expected a chemical "
+            f"formula or element, but found {found}."
+        )
+
+    elif context == "conversion target unit":
+        code = "KEM-SYN-106"
+        message = (
+            "Missing or invalid conversion unit: expected "
+            f"a supported measurement unit, but found {found}."
+        )
+
+    elif "YIELD_CHEMOP" in expected:
+        code = "KEM-SYN-107"
+        message = (
+            "Missing reaction separator: expected "
+            f"'yield' between reactants and products, "
+            f"but found {found}."
+        )
 
     elif "SEMICOL_DL" in expected:
         message = (
@@ -72,7 +92,24 @@ def fail(
         )
 
     if suggestion is None:
-        if "SEMICOL_DL" in expected:
+        if context == "reaction species":
+            suggestion = (
+                "Provide a valid chemical symbol or formula, "
+                "such as H2, O2, H2O, or NaCl."
+            )
+
+        elif context == "conversion target unit":
+            suggestion = (
+                "Provide a supported unit after 'to', "
+                "such as g, kg, mL, L, Cel, or Fah."
+            )
+
+        elif "YIELD_CHEMOP" in expected:
+            suggestion = (
+                "Use 'yield' to separate reactants "
+                "from products."
+            )
+        elif "SEMICOL_DL" in expected:
             suggestion = "Add ';' to finish the statement."
 
         elif "RPAREN_DL" in expected:

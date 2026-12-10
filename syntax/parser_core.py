@@ -7,6 +7,7 @@ from .parse_tree import branch, repetition, terminal
 from .stream import TokenStream
 from .statement_rules import StatementRules, CHANGE_TYPES
 from .control_flow import ControlFlowRules
+from .chemistry import ChemistryRules
 
 
 DECLARATION_TYPES = (
@@ -15,15 +16,13 @@ DECLARATION_TYPES = (
     "ELEM_DECL", "COMP_DECL", "BOOL_DECL",
 )
 
-# Recognized grammar statements to implement next.
-PENDING_STATEMENTS = (
-    "REACT_CHEMOP",
-    "BAL_CHEMOP",
-    "CONV_CHEMOP",
-)
 
-
-class Parser(ExpressionRules, StatementRules, ControlFlowRules):
+class Parser(
+    ExpressionRules,
+    StatementRules,
+    ControlFlowRules,
+    ChemistryRules,
+):
     """Read lexer tokens and construct a grammar parse tree."""
 
     def __init__(self, tokens, filename="untitled.kemi"):
@@ -78,6 +77,7 @@ class Parser(ExpressionRules, StatementRules, ControlFlowRules):
             repetition("R1.statements", statements),
         )
     
+    
     # R2: identify and parse a statement
     def parse_statement(self):
         kind = self.current()
@@ -106,14 +106,17 @@ class Parser(ExpressionRules, StatementRules, ControlFlowRules):
         elif kind == "REP_LOOP":
             result = self.parse_repeat_stmt()
 
-        elif kind in PENDING_STATEMENTS:
-            raise NotImplementedError(
-                f"Parsing for {kind} is not implemented yet."
-            )
+        elif kind == "REACT_CHEMOP":
+            result = self.parse_reaction_stmt()
+
+        elif kind == "BAL_CHEMOP":
+            result = self.parse_balance_stmt()
+
+        elif kind == "CONV_CHEMOP":
+            result = self.parse_convert_stmt()
 
         else:
-            fail(
-                self.stream,
+            expected = (
                 list(DECLARATION_TYPES)
                 + [
                     "SAMPLE_DECL",
@@ -125,8 +128,15 @@ class Parser(ExpressionRules, StatementRules, ControlFlowRules):
                 + [
                     "WHEN_COND",
                     "REP_LOOP",
+                    "REACT_CHEMOP",
+                    "BAL_CHEMOP",
+                    "CONV_CHEMOP",
                 ]
-                + list(PENDING_STATEMENTS),
+            )
+
+            fail(
+                self.stream,
+                expected,
                 context="statement",
                 filename=self.filename,
             )
