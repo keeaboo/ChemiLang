@@ -1,6 +1,6 @@
 """KemiLang local web application: HTML/JS frontend, Python lexer backend."""
 from flask import Flask, jsonify, render_template, request
-from kemilang_lexer import Lexer
+from lexer import Lexer
 
 app = Flask(__name__)
 
