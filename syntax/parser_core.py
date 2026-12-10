@@ -5,6 +5,7 @@ from .error_reporting import fail
 from .expressions import ExpressionRules
 from .parse_tree import branch, repetition, terminal
 from .stream import TokenStream
+from .statement_rules import StatementRules, CHANGE_TYPES
 
 
 DECLARATION_TYPES = (
@@ -15,14 +16,12 @@ DECLARATION_TYPES = (
 
 # Recognized grammar statements to implement next.
 PENDING_STATEMENTS = (
-    "SAMPLE_DECL", "CALC_STMT", "SET_STMT",
-    "INC_STMT", "DEC_STMT", "SCALE_STMT",
     "WHEN_COND", "REP_LOOP", "REACT_CHEMOP",
     "BAL_CHEMOP", "CONV_CHEMOP",
 )
 
 
-class Parser(ExpressionRules):
+class Parser(ExpressionRules, StatementRules):
     """Read lexer tokens and construct a grammar parse tree."""
 
     def __init__(self, tokens, filename="untitled.kemi"):
@@ -84,8 +83,20 @@ class Parser(ExpressionRules):
         if kind in DECLARATION_TYPES:
             result = self.parse_declaration_stmt()
 
+        elif kind == "SAMPLE_DECL":
+            result = self.parse_sample_stmt()
+
         elif kind == "SHOW_IO":
             result = self.parse_show_stmt()
+
+        elif kind == "CALC_STMT":
+            result = self.parse_calc_stmt()
+
+        elif kind == "SET_STMT":
+            result = self.parse_set_stmt()
+
+        elif kind in CHANGE_TYPES:
+            result = self.parse_change_stmt()
 
         elif kind in PENDING_STATEMENTS:
             raise NotImplementedError(
@@ -96,7 +107,8 @@ class Parser(ExpressionRules):
             fail(
                 self.stream,
                 list(DECLARATION_TYPES)
-                + ["SHOW_IO"]
+                + ["SAMPLE_DECL", "SHOW_IO", "CALC_STMT", "SET_STMT"]
+                + list(CHANGE_TYPES)
                 + list(PENDING_STATEMENTS),
                 context="statement",
                 filename=self.filename,
