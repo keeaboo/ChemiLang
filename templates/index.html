@@ -383,11 +383,25 @@
       box-shadow: 0 5px 14px rgba(221, 138, 34, 0.32);
     }
 
-    .sem-warn { color: #b7791f; }
-    .sem-sub { font-size: 12px; font-weight: 800; color: #7c8d9e; margin: 12px 0 6px; }
+    .sem-warn {
+      color: #b7791f;
+    }
+
+    .sem-sub {
+      font-size: 12px;
+      font-weight: 800;
+      color: #7c8d9e;
+      margin: 12px 0 6px;
+    }
+
     .warn-badge {
-      background: #fff4e0; color: #b7791f; border: 1px solid #f3d49b;
-      border-radius: 999px; padding: 5px 14px; font-size: 12px; font-weight: 800;
+      background: #fff4e0;
+      color: #b7791f;
+      border: 1px solid #f3d49b;
+      border-radius: 999px;
+      padding: 5px 14px;
+      font-size: 12px;
+      font-weight: 800;
     }
 
     .main-tab[data-tab="derivations"] {
@@ -415,7 +429,7 @@
       box-shadow: 0 5px 14px rgba(207, 73, 111, 0.32);
     }
 
-    
+
 
     /* Restored original layout, table, and syntax styles. */
     .panel-card {
@@ -440,8 +454,19 @@
       text-align: center;
       padding: 24px;
     }
-    .empty-title { font-size: 22px; font-weight: 800; color: #54aee0; margin: 0 0 8px; }
-    .empty-sub { font-size: 14px; color: #7ca7c4; margin: 0; }
+
+    .empty-title {
+      font-size: 22px;
+      font-weight: 800;
+      color: #54aee0;
+      margin: 0 0 8px;
+    }
+
+    .empty-sub {
+      font-size: 14px;
+      color: #7ca7c4;
+      margin: 0;
+    }
 
     .cat-pills {
       display: flex;
@@ -451,6 +476,7 @@
       margin: 0 auto 14px;
       max-width: 620px;
     }
+
     .cat-pill {
       background: #ffffff;
       border-radius: 999px;
@@ -463,16 +489,57 @@
       color: #475569;
       line-height: 1.3;
     }
-    .cat-pill[data-cat="all"] { background: #1b2a38; color: #ffffff; border-color: #1b2a38; }
-    .cat-pill[data-cat="kw"] { border-color: #8b6fe6; color: #7c5ce0; }
-    .cat-pill[data-cat="id"] { border-color: #42b586; color: #2f9e71; }
-    .cat-pill[data-cat="chem"] { border-color: #e05388; color: #cf3b72; }
-    .cat-pill[data-cat="unit"] { border-color: #489ec7; color: #2f85b0; }
-    .cat-pill[data-cat="lit"] { border-color: #5ea5e6; color: #3f8ed6; }
-    .cat-pill[data-cat="op"] { border-color: #c2cad3; color: #9aa5b1; }
-    .cat-pill[data-cat="del"] { border-color: #eb8c44; color: #d9762b; }
-    .cat-pill[data-cat="err"] { border-color: #de566c; color: #c93d54; }
-    .cat-pill.active { box-shadow: 0 2px 8px rgba(43, 58, 74, 0.1); transform: translateY(-1px); }
+
+    .cat-pill[data-cat="all"] {
+      background: #1b2a38;
+      color: #ffffff;
+      border-color: #1b2a38;
+    }
+
+    .cat-pill[data-cat="kw"] {
+      border-color: #8b6fe6;
+      color: #7c5ce0;
+    }
+
+    .cat-pill[data-cat="id"] {
+      border-color: #42b586;
+      color: #2f9e71;
+    }
+
+    .cat-pill[data-cat="chem"] {
+      border-color: #e05388;
+      color: #cf3b72;
+    }
+
+    .cat-pill[data-cat="unit"] {
+      border-color: #489ec7;
+      color: #2f85b0;
+    }
+
+    .cat-pill[data-cat="lit"] {
+      border-color: #5ea5e6;
+      color: #3f8ed6;
+    }
+
+    .cat-pill[data-cat="op"] {
+      border-color: #c2cad3;
+      color: #9aa5b1;
+    }
+
+    .cat-pill[data-cat="del"] {
+      border-color: #eb8c44;
+      color: #d9762b;
+    }
+
+    .cat-pill[data-cat="err"] {
+      border-color: #de566c;
+      color: #c93d54;
+    }
+
+    .cat-pill.active {
+      box-shadow: 0 2px 8px rgba(43, 58, 74, 0.1);
+      transform: translateY(-1px);
+    }
 
     .table-box {
       border: 1px solid #dce6ee;
@@ -481,12 +548,14 @@
       flex: 1 1 auto;
       min-height: 0;
     }
+
     table {
       width: 100%;
       border-collapse: collapse;
       font-family: "Geist Mono", monospace;
       font-size: 12px;
     }
+
     th {
       position: sticky;
       top: 0;
@@ -500,21 +569,57 @@
       border-bottom: 1px solid #e6eef4;
       z-index: 1;
     }
+
     td {
       padding: 7px 10px;
       border-bottom: 1px solid #edf2f7;
       color: #64748b;
       vertical-align: top;
     }
-    tbody tr:hover { background: #f4f9fd; }
-    .tok-type-kw { color: #6d4cd8; font-weight: 700; }
-    .tok-type-id { color: #248a60; font-weight: 700; }
-    .tok-type-chem { color: #c6366d; font-weight: 700; }
-    .tok-type-unit { color: #c27814; font-weight: 700; }
-    .tok-type-lit { color: #2e78c2; font-weight: 700; }
-    .tok-type-op { color: #be6720; font-weight: 700; }
-    .tok-type-err { color: #c93850; font-weight: 700; }
-    .tok-type-other { color: #64748b; font-weight: 700; }
+
+    tbody tr:hover {
+      background: #f4f9fd;
+    }
+
+    .tok-type-kw {
+      color: #6d4cd8;
+      font-weight: 700;
+    }
+
+    .tok-type-id {
+      color: #248a60;
+      font-weight: 700;
+    }
+
+    .tok-type-chem {
+      color: #c6366d;
+      font-weight: 700;
+    }
+
+    .tok-type-unit {
+      color: #c27814;
+      font-weight: 700;
+    }
+
+    .tok-type-lit {
+      color: #2e78c2;
+      font-weight: 700;
+    }
+
+    .tok-type-op {
+      color: #be6720;
+      font-weight: 700;
+    }
+
+    .tok-type-err {
+      color: #c93850;
+      font-weight: 700;
+    }
+
+    .tok-type-other {
+      color: #64748b;
+      font-weight: 700;
+    }
 
     .syntax-top-bar {
       display: flex;
@@ -523,6 +628,7 @@
       gap: 10px;
       margin-bottom: 12px;
     }
+
     .err-badge {
       background: #ffe8ed;
       color: #d9485f;
@@ -532,6 +638,7 @@
       font-size: 12px;
       font-weight: 800;
     }
+
     .ok-badge {
       background: #e6f7ef;
       color: #248a60;
@@ -541,36 +648,97 @@
       font-size: 12px;
       font-weight: 800;
     }
-    .nav-group { display: flex; align-items: center; gap: 6px; }
+
+    .nav-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
     .circle-btn {
-      width: 30px; height: 30px; border-radius: 50%;
-      background: #fff; border: 1.5px solid #cbd5e1;
-      color: #475569; font-weight: 800; cursor: pointer;
-      display: inline-flex; align-items: center; justify-content: center;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: #fff;
+      border: 1.5px solid #cbd5e1;
+      color: #475569;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
     }
+
     .clear-pill-btn {
-      background: #fff; border: 1.5px solid #cbd5e1;
-      color: #475569; border-radius: 999px;
-      padding: 4px 12px; font-size: 12px; font-weight: 700; cursor: pointer;
+      background: #fff;
+      border: 1.5px solid #cbd5e1;
+      color: #475569;
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
     }
+
     .highlight-btn {
-      background: #fff5f7; border: 1.5px solid #f2a7b5;
-      color: #d9485f; border-radius: 999px;
-      padding: 4px 14px; font-size: 12px; font-weight: 700; cursor: pointer;
+      background: #fff5f7;
+      border: 1.5px solid #f2a7b5;
+      color: #d9485f;
+      border-radius: 999px;
+      padding: 4px 14px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
     }
+
     .highlight-btn.active {
-      background: #e0526a; color: #fff; border-color: #e0526a;
+      background: #e0526a;
+      color: #fff;
+      border-color: #e0526a;
     }
+
     .valid-celebration {
-      flex: 1; display: flex; flex-direction: column;
-      align-items: center; justify-content: center;
-      text-align: center; padding: 20px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
     }
-    .yay-text { font-size: 24px; font-weight: 800; color: #53b384; margin-bottom: 10px; }
-    .valid-sub { font-size: 26px; font-weight: 800; color: #4aa87a; line-height: 1.25; margin: 0; }
-    .valid-word { font-size: 40px; font-weight: 800; color: #369e6b; margin-top: 6px; }
-    .deriv-rule-text { color: #64748b; white-space: normal; line-height: 1.4; }
-    .deriv-active { color: #1e293b; font-weight: 700; }
+
+    .yay-text {
+      font-size: 24px;
+      font-weight: 800;
+      color: #53b384;
+      margin-bottom: 10px;
+    }
+
+    .valid-sub {
+      font-size: 26px;
+      font-weight: 800;
+      color: #4aa87a;
+      line-height: 1.25;
+      margin: 0;
+    }
+
+    .valid-word {
+      font-size: 40px;
+      font-weight: 800;
+      color: #369e6b;
+      margin-top: 6px;
+    }
+
+    .deriv-rule-text {
+      color: #64748b;
+      white-space: normal;
+      line-height: 1.4;
+    }
+
+    .deriv-active {
+      color: #1e293b;
+      font-weight: 700;
+    }
 
     /* Compact derivation viewer */
 
@@ -853,8 +1021,8 @@
                 <p class="valid-sub">Your KemiLang source code syntax is</p>
                 <div class="valid-word">valid!</div>
               </div>
-            </div>            
-            
+            </div>
+
             <div id="semanticView" style="display:none;flex:1;flex-direction:column;min-height:0;">
               <div class="empty-state" id="semBlocked" style="display:none;">
                 <p class="empty-title">Semantic analysis didn't run</p>
@@ -869,7 +1037,13 @@
                 <div class="table-box" id="semDiagBox" style="flex:1 1 55%;">
                   <table>
                     <thead>
-                      <tr><th>#</th><th>Line</th><th>Col</th><th>Issue</th><th>Highlight</th></tr>
+                      <tr>
+                        <th>#</th>
+                        <th>Line</th>
+                        <th>Col</th>
+                        <th>Issue</th>
+                        <th>Highlight</th>
+                      </tr>
                     </thead>
                     <tbody id="semDiagRows"></tbody>
                   </table>
@@ -878,7 +1052,14 @@
                 <div class="table-box" style="flex:1 1 35%;">
                   <table>
                     <thead>
-                      <tr><th>Name</th><th>Kind</th><th>Type</th><th>Line</th><th>Scope</th><th>Used</th></tr>
+                      <tr>
+                        <th>Name</th>
+                        <th>Kind</th>
+                        <th>Type</th>
+                        <th>Line</th>
+                        <th>Scope</th>
+                        <th>Used</th>
+                      </tr>
                     </thead>
                     <tbody id="semSymbolRows"></tbody>
                   </table>
@@ -886,26 +1067,17 @@
               </div>
             </div>
 
-            <div id="derivationsView"
-                style="display:none;flex:1;flex-direction:column;">
+            <div id="derivationsView" style="display:none;flex:1;flex-direction:column;">
 
               <!-- Always-visible controls -->
               <div class="derivation-toolbar">
-                <div class="derivation-switch"
-                    role="group"
-                    aria-label="Derivation direction">
+                <div class="derivation-switch" role="group" aria-label="Derivation direction">
 
-                  <button type="button"
-                          id="btnLeftmost"
-                          class="derivation-toggle active"
-                          aria-pressed="true">
+                  <button type="button" id="btnLeftmost" class="derivation-toggle active" aria-pressed="true">
                     Leftmost
                   </button>
 
-                  <button type="button"
-                          id="btnRightmost"
-                          class="derivation-toggle"
-                          aria-pressed="false">
+                  <button type="button" id="btnRightmost" class="derivation-toggle" aria-pressed="false">
                     Rightmost
                   </button>
                 </div>
@@ -916,22 +1088,17 @@
               </div>
 
               <!-- One small viewer instead of expanding table rows -->
-              <div id="derivStepDetail"
-                  class="derivation-step-detail"
-                  hidden>
+              <div id="derivStepDetail" class="derivation-step-detail" hidden>
 
                 <div class="derivation-detail-heading">
                   <strong id="derivStepLabel"></strong>
 
-                  <button type="button"
-                          id="derivCloseDetail"
-                          aria-label="Close derivation details">
+                  <button type="button" id="derivCloseDetail" aria-label="Close derivation details">
                     ×
                   </button>
                 </div>
 
-                <div id="derivStepText"
-                    class="derivation-full-text"></div>
+                <div id="derivStepText" class="derivation-full-text"></div>
               </div>
 
               <!-- Only this section scrolls -->
@@ -1145,7 +1312,7 @@ sample water_sample {
         </tr>`;
       }).join("");
     }
-    
+
     function renderSemanticView() {
       const s = currentSemantic;
       $("semBlocked").style.display = s.ran ? "none" : "flex";
@@ -1171,7 +1338,7 @@ sample water_sample {
             ${d.suggestion ? `<br><span style="color:#7c8d9e;">${esc(d.suggestion)}</span>` : ""}
           </td>
           <td><button type="button" class="highlight-btn ${isHl ? "active" : ""}" data-sem-idx="${i}">
-            ${isHl ? "Highlighted" : "Highlight"}</button></td>
+            ${isHl ? "Highlight" : "Highlight"}</button></td>
         </tr>`;
       }).join("") : `<tr><td colspan="5">No semantic issues found.</td></tr>`;
 
@@ -1366,7 +1533,7 @@ sample water_sample {
       return { tokens, syntaxErrors, derivations };
     }
 
-    
+
     async function runAnalyze() {
       const source = $("src").value;
 
@@ -1503,46 +1670,46 @@ sample water_sample {
     };
     $("tabDerivations").onclick = () => setTab("derivations");
 
-    
-// Switch derivation direction.
-$("btnLeftmost").onclick = () => {
-  setDerivationDirection("leftmost");
-};
 
-$("btnRightmost").onclick = () => {
-  setDerivationDirection("rightmost");
-};
+    // Switch derivation direction.
+    $("btnLeftmost").onclick = () => {
+      setDerivationDirection("leftmost");
+    };
 
-// Open the complete sentential form for a selected step.
-$("derivRows").addEventListener("click", event => {
-  const button = event.target.closest(
-    "[data-deriv-index]"
-  );
+    $("btnRightmost").onclick = () => {
+      setDerivationDirection("rightmost");
+    };
 
-  if (!button) return;
+    // Open the complete sentential form for a selected step.
+    $("derivRows").addEventListener("click", event => {
+      const button = event.target.closest(
+        "[data-deriv-index]"
+      );
 
-  const index = Number(button.dataset.derivIndex);
-  const row = visibleDerivationRows[index];
+      if (!button) return;
 
-  if (!row) return;
+      const index = Number(button.dataset.derivIndex);
+      const row = visibleDerivationRows[index];
 
-  $("derivStepLabel").textContent =
-    `Step ${row.step} · Source ${row.source_span || "—"}`;
+      if (!row) return;
 
-  const symbols = Array.isArray(row.sentential_form)
-    ? row.sentential_form
-    : [];
+      $("derivStepLabel").textContent =
+        `Step ${row.step} · Source ${row.source_span || "—"}`;
 
-  $("derivStepText").textContent =
-    symbols.join(" ") || "ε";
+      const symbols = Array.isArray(row.sentential_form)
+        ? row.sentential_form
+        : [];
 
-  $("derivStepDetail").hidden = false;
-});
+      $("derivStepText").textContent =
+        symbols.join(" ") || "ε";
 
-// Close the detail viewer.
-$("derivCloseDetail").onclick = () => {
-  $("derivStepDetail").hidden = true;
-};
+      $("derivStepDetail").hidden = false;
+    });
+
+    // Close the detail viewer.
+    $("derivCloseDetail").onclick = () => {
+      $("derivStepDetail").hidden = true;
+    };
 
     $("src").addEventListener("input", updateGutterAndStatus);
     $("src").addEventListener("click", updateGutterAndStatus);
