@@ -739,6 +739,25 @@
       line-height: 1.5;
       color: #64748b;
     }
+
+    /* Underline the exact invalid token */
+    .hl-error-token {
+      text-decoration-line: underline;
+      text-decoration-style: wavy;
+      text-decoration-color: #d9485f;
+      text-decoration-thickness: 2px;
+      text-underline-offset: 3px;
+    }
+
+    /* Show a marker when a required token is missing */
+    .hl-error-marker {
+      display: inline-block;
+      width: 0;
+      height: 13px;
+      border-left: 2px solid #d9485f;
+      vertical-align: -2px;
+    }
+
   </style>
 </head>
 
@@ -1025,26 +1044,92 @@ sample water_sample {
       renderHighlightLayer();
     }
 
+    
     function renderHighlightLayer() {
-      const text = $("src").value;
-      const err = activeTab === "semantic"
-        ? semRows[semHighlightIdx]
-        : currentSyntaxErrors[highlightedErrIdx];
-      if (!err) {
-        $("highlightLayer").innerHTML = "";
+      const source = $("src").value;
+      const layer = $("highlightLayer");
+
+      const error = currentSyntaxErrors[highlightedErrIdx];
+
+      if (!error) {
+        layer.innerHTML = "";
         return;
       }
-      const targetLine = Number(err.line) || 1;
-      const lines = text.split("\n");
-      const htmlLines = lines.map((lineText, idx) => {
-        const lineNum = idx + 1;
-        if (lineNum !== targetLine) return esc(lineText);
-        return `<span class="hl-line">${esc(lineText)}</span>`;
+
+      const lines = source.split("\n");
+      const targetLine = Number(error.line) || 1;
+
+      // Get the exact error position from the backend.
+      let start = Number(error.start_offset);
+      let end = Number(error.end_offset);
+
+      // Fallback if an error has no character offset.
+      if (error.start_offset == null || !Number.isFinite(start)) {
+        start = lines
+          .slice(0, targetLine - 1)
+          .reduce((total, line) => total + line.length + 1, 0);
+
+        start += Math.max(0, (Number(error.col) || 1) - 1);
+      }
+
+      if (error.end_offset == null || !Number.isFinite(end)) {
+        end = start;
+      }
+
+      start = Math.max(0, Math.min(start, source.length));
+      end = Math.max(start, Math.min(end, source.length));
+
+      let position = 0;
+
+      const htmlLines = lines.map((lineText, index) => {
+        const lineNumber = index + 1;
+        const lineStart = position;
+        const lineEnd = lineStart + lineText.length;
+
+        position = lineEnd + 1;
+
+        if (lineNumber !== targetLine) {
+          return esc(lineText);
+        }
+
+        const from = Math.max(lineStart, start);
+        const to = Math.min(lineEnd, end);
+
+        let content = "";
+
+        if (from < to) {
+          // Underline the exact invalid text.
+          content =
+            esc(lineText.slice(0, from - lineStart)) +
+            `<span class="hl-error-token">` +
+            esc(lineText.slice(from - lineStart, to - lineStart)) +
+            `</span>` +
+            esc(lineText.slice(to - lineStart));
+
+        } else {
+          // Missing token: show a small red position marker.
+          const at = Math.max(
+            0,
+            Math.min(start - lineStart, lineText.length)
+          );
+
+          content =
+            esc(lineText.slice(0, at)) +
+            `<span class="hl-error-marker"></span>` +
+            esc(lineText.slice(at));
+        }
+
+        // Keep the existing selected-line background.
+        return `<span class="hl-line">${content}</span>`;
       });
-      $("highlightLayer").innerHTML = htmlLines.join("\n");
-      $("highlightLayer").scrollTop = $("src").scrollTop;
-      $("highlightLayer").scrollLeft = $("src").scrollLeft;
+
+      layer.innerHTML = htmlLines.join("\n");
+
+      // Keep the underline aligned when scrolling.
+      layer.scrollTop = $("src").scrollTop;
+      layer.scrollLeft = $("src").scrollLeft;
     }
+
 
     function setTab(tabName) {
       activeTab = tabName;

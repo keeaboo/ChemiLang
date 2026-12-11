@@ -154,4 +154,48 @@ def fail(
         filename=filename,
     )
 
+
+    # Attribute missing expressions or semicolons to
+    # the previous line when parsing has crossed
+    # into the following line.
+    previous = (
+        stream.tokens[stream.index - 1]
+        if stream.index > 0
+        else None
+    )
+
+    if (
+        previous is not None
+        and token.line > previous.end_line
+        and (
+            context == "expression"
+            or "SEMICOL_DL" in expected
+        )
+    ):
+        # Point to the end of the previous token
+        # instead of the token on the next line.
+        diagnostic.line = previous.end_line
+        diagnostic.column = previous.end_col
+
+        diagnostic.end_line = previous.end_line
+        diagnostic.end_column = previous.end_col
+
+        position = previous.pos + len(previous.lexeme)
+
+        diagnostic.start_offset = position
+        diagnostic.end_offset = position
+
+        if context == "expression":
+            diagnostic.message = (
+                "Missing or invalid expression at the "
+                f"end of line {previous.end_line}."
+            )
+
+        elif "SEMICOL_DL" in expected:
+            diagnostic.message = (
+                "Missing semicolon ';' at the "
+                f"end of line {previous.end_line}."
+            )
+
+
     raise SyntaxFailure(diagnostic)
