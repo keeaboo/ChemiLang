@@ -1,7 +1,7 @@
 
 """Coordinate KemiLang lexical and syntax analysis."""
 
-from dataclasses import asdict, dataclass, fields, is_dataclass
+from dataclasses import asdict, dataclass, field, fields, is_dataclass
 
 from lexer import Lexer, fmt_attrs
 
@@ -10,6 +10,7 @@ from .recovery import RecoveringParser
 from .ast_adapter import to_ast
 from .derivations import derive
 from .diagnostics import SyntaxFailure
+from .semantic import SemanticAnalyzer
 
 
 def _serialize_ast(value):
@@ -68,6 +69,13 @@ class AnalysisResult:
     leftmost: list | None = None
     rightmost: list | None = None
 
+    # Semantic analysis runs only on syntactically valid programs.
+    # `ok` keeps meaning "lexically and syntactically valid".
+    semantic_ran: bool = False
+    semantic_errors: list = field(default_factory=list)
+    semantic_warnings: list = field(default_factory=list)
+    symbols: list = field(default_factory=list)
+
     def to_dict(self):
         """Prepare the result for JSON or a future Flask endpoint."""
 
@@ -86,6 +94,13 @@ class AnalysisResult:
                 if self.ast is not None
                 else None
             ),
+            "semantic": {
+                "ran": self.semantic_ran,
+                "ok": self.semantic_ran and not self.semantic_errors,
+                "errors": self.semantic_errors,
+                "warnings": self.semantic_warnings,
+                "symbols": self.symbols,
+            },
             "derivations": {
                 "leftmost": (
                     [asdict(step) for step in self.leftmost]
@@ -185,6 +200,7 @@ def analyze(
 
     # 6. Only a completely valid program reaches this point.
     ast = to_ast(tree)
+    semantic = SemanticAnalyzer(filename).analyze(ast)
 
     leftmost = None
     rightmost = None
@@ -215,4 +231,8 @@ def analyze(
         ast=ast,
         leftmost=leftmost,
         rightmost=rightmost,
+        semantic_ran=True,
+        semantic_errors=semantic.errors,
+        semantic_warnings=semantic.warnings,
+        symbols=semantic.symbols,
     )
