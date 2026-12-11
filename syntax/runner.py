@@ -3,7 +3,7 @@
 
 from dataclasses import asdict, dataclass, fields, is_dataclass
 
-from lexer import Lexer
+from lexer import Lexer, fmt_attrs
 
 from .parser_core import Parser
 from .recovery import RecoveringParser
@@ -118,7 +118,10 @@ def analyze(
     lexer.tokenize()
 
     tokens = [
-        token.to_dict()
+        {
+            **token.to_dict(),
+            "details": fmt_attrs(token),
+        }
         for token in lexer.tokens
         if token.type != "EOF"
     ]

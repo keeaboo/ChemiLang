@@ -875,7 +875,7 @@
                   <thead>
                     <tr>
                       <th>#</th>
-                      <th>Line</th>
+                      <th>Step</th>
                       <th>Derivation / Grammar Rules</th>
                     </tr>
                   </thead>
@@ -895,7 +895,7 @@ number trials = 3;
 mass sample_mass = 36 g;
 conc solution = 0.5 mol/L;
 temp t1 = 298.15 K;
-temp t2 = 25 °C;
+temp t2 = 25 Cel;
 
 element cobalt = Co;
 compound carbon_monoxide = CO;
@@ -1001,7 +1001,7 @@ sample water_sample {
 
     function renderTokensView() {
       const countFor = def => def.types
-        ? currentTokens.filter(t => def.types.includes(t.type)).length
+        ? currentTokens.filter(t => def.types.includes(t.group || t.type)).length
         : currentTokens.length;
 
       $("catPills").innerHTML = CAT_DEFS.map(def => {
@@ -1011,11 +1011,11 @@ sample water_sample {
 
       const activeDef = CAT_DEFS.find(d => d.key === activeCat) || CAT_DEFS[0];
       const filtered = activeDef.types
-        ? currentTokens.filter(t => activeDef.types.includes(t.type))
+        ? currentTokens.filter(t => activeDef.types.includes(t.group || t.type))
         : currentTokens;
 
       $("tokenRows").innerHTML = filtered.map((t, i) => {
-        const grp = catForType(t.type);
+        const grp = catForType(t.group || t.type);
         const cls = grp === "other" ? "tok-type-other" : `tok-type-${grp}`;
         return `<tr data-line="${t.line || 1}">
           <td>${i + 1}</td>
@@ -1158,38 +1158,84 @@ sample water_sample {
       return { tokens, syntaxErrors, derivations };
     }
 
+    
     async function runAnalyze() {
       const source = $("src").value;
+
       highlightedErrIdx = -1;
       renderHighlightLayer();
 
       try {
         const res = await fetch("/api/analyze", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ source })
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            source,
+            filename: $("fileName").textContent
+          })
         });
-        if (!res.ok) throw new Error("API error");
+
+        if (!res.ok) {
+          const errorData = await res.json().catch(() => ({}));
+
+          throw new Error(
+            errorData.error || `API error (${res.status})`
+          );
+        }
+
         const data = await res.json();
-        currentTokens = (data.tokens || []).filter(t => t.type !== "EOF").map(t => ({
-          line: t.line,
-          col: t.col,
-          lexeme: t.lexeme,
-          type: t.type,
-          details: t.details || ""
-        }));
-        currentSyntaxErrors = (data.syntax && Array.isArray(data.syntax.errors)) ? data.syntax.errors : [];
-        currentDerivations = Array.isArray(data.derivations) ? data.derivations : [];
-      } catch (_) {
-        const preview = buildLocalPreview(source);
-        currentTokens = preview.tokens;
-        currentSyntaxErrors = preview.syntaxErrors;
-        currentDerivations = preview.derivations;
+
+        // Preserve both specific token types and broad groups.
+        currentTokens = (data.tokens || [])
+          .filter(token => token.type !== "EOF")
+          .map(token => ({
+            line: token.line,
+            col: token.col,
+            lexeme: token.lexeme,
+            type: token.type,
+            group: token.group,
+            details: token.details || ""
+          }));
+
+        // Display all lexical and syntax diagnostics.
+        currentSyntaxErrors = (
+          data.syntax && Array.isArray(data.syntax.errors)
+        ) ? data.syntax.errors : [];
+
+        // Display the actual formal derivation steps.
+        currentDerivations = Array.isArray(data.derivations)
+          ? data.derivations
+          : [];
+
+        // Explain why derivations may not be available.
+        if (
+          data.derivation_note &&
+          currentDerivations.length === 0
+        ) {
+          currentDerivations = [{
+            line: "—",
+            text: data.derivation_note
+          }];
+        }
+
+      } catch (error) {
+        currentTokens = [];
+        currentSyntaxErrors = [];
+        currentDerivations = [];
+
+        hasAnalyzed = false;
+        renderPanels();
+
+        alert(`Unable to analyze source: ${error.message}`);
+        return;
       }
 
       hasAnalyzed = true;
       renderPanels();
     }
+
 
     function loadDemo(text, name) {
       $("src").value = text;
