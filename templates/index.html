@@ -347,8 +347,8 @@
 
     .tab-row {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 14px;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
       margin-bottom: 14px;
     }
 
@@ -356,8 +356,8 @@
       background: #ffffff;
       border: 1.5px solid #dce9f2;
       border-radius: 999px;
-      padding: 10px 18px;
-      font-size: 16px;
+      padding: 10px 10px;
+      font-size: 15px;
       font-weight: 800;
       cursor: pointer;
       box-shadow: 0 4px 12px rgba(74, 168, 216, 0.12);
@@ -370,6 +370,24 @@
 
     .main-tab[data-tab="syntax"] {
       color: var(--tab-syn);
+    }
+
+    .main-tab[data-tab="semantic"] {
+      color: #d9902f;
+    }
+
+    .main-tab.active[data-tab="semantic"] {
+      background: linear-gradient(180deg, #f5b04e 0%, #dd8a22 100%);
+      color: #ffffff;
+      border-color: transparent;
+      box-shadow: 0 5px 14px rgba(221, 138, 34, 0.32);
+    }
+
+    .sem-warn { color: #b7791f; }
+    .sem-sub { font-size: 12px; font-weight: 800; color: #7c8d9e; margin: 12px 0 6px; }
+    .warn-badge {
+      background: #fff4e0; color: #b7791f; border: 1px solid #f3d49b;
+      border-radius: 999px; padding: 5px 14px; font-size: 12px; font-weight: 800;
     }
 
     .main-tab[data-tab="derivations"] {
@@ -776,6 +794,7 @@
           <div class="tab-row" role="tablist">
             <button type="button" class="main-tab active" data-tab="tokens" id="tabTokens">Tokens</button>
             <button type="button" class="main-tab" data-tab="syntax" id="tabSyntax">Syntax</button>
+            <button type="button" class="main-tab" data-tab="semantic" id="tabSemantic">Semantic</button>
             <button type="button" class="main-tab" data-tab="derivations" id="tabDerivations">Derivations</button>
           </div>
 
@@ -836,6 +855,37 @@
               </div>
             </div>            
             
+            <div id="semanticView" style="display:none;flex:1;flex-direction:column;min-height:0;">
+              <div class="empty-state" id="semBlocked" style="display:none;">
+                <p class="empty-title">Semantic analysis didn't run</p>
+                <p class="empty-sub">Fix the lexical and syntax errors first.</p>
+              </div>
+
+              <div id="semContent" style="display:none;flex:1;flex-direction:column;min-height:0;">
+                <div class="syntax-top-bar">
+                  <span class="ok-badge" id="semBadge">0 Errors · 0 Warnings</span>
+                  <button type="button" class="clear-pill-btn" id="clearSemHighlightBtn">Clear</button>
+                </div>
+                <div class="table-box" id="semDiagBox" style="flex:1 1 55%;">
+                  <table>
+                    <thead>
+                      <tr><th>#</th><th>Line</th><th>Col</th><th>Issue</th><th>Highlight</th></tr>
+                    </thead>
+                    <tbody id="semDiagRows"></tbody>
+                  </table>
+                </div>
+                <div class="sem-sub">Symbol table</div>
+                <div class="table-box" style="flex:1 1 35%;">
+                  <table>
+                    <thead>
+                      <tr><th>Name</th><th>Kind</th><th>Type</th><th>Line</th><th>Scope</th><th>Used</th></tr>
+                    </thead>
+                    <tbody id="semSymbolRows"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
             <div id="derivationsView"
                 style="display:none;flex:1;flex-direction:column;">
 
@@ -947,6 +997,10 @@ sample water_sample {
     let activeDerivation = "leftmost";
     let visibleDerivationRows = [];
     let highlightedErrIdx = -1;
+    const NO_SEMANTIC = { ran: false, errors: [], warnings: [], symbols: [] };
+    let currentSemantic = NO_SEMANTIC;
+    let semRows = [];
+    let semHighlightIdx = -1;
 
     const $ = id => document.getElementById(id);
     const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c]));
@@ -973,11 +1027,13 @@ sample water_sample {
 
     function renderHighlightLayer() {
       const text = $("src").value;
-      if (highlightedErrIdx < 0 || !currentSyntaxErrors[highlightedErrIdx]) {
+      const err = activeTab === "semantic"
+        ? semRows[semHighlightIdx]
+        : currentSyntaxErrors[highlightedErrIdx];
+      if (!err) {
         $("highlightLayer").innerHTML = "";
         return;
       }
-      const err = currentSyntaxErrors[highlightedErrIdx];
       const targetLine = Number(err.line) || 1;
       const lines = text.split("\n");
       const htmlLines = lines.map((lineText, idx) => {
@@ -992,10 +1048,11 @@ sample water_sample {
 
     function setTab(tabName) {
       activeTab = tabName;
-      ["tokens", "syntax", "derivations"].forEach(k => {
+      ["tokens", "syntax", "semantic", "derivations"].forEach(k => {
         $("tab" + k[0].toUpperCase() + k.slice(1)).classList.toggle("active", k === tabName);
       });
       renderPanels();
+      renderHighlightLayer();
     }
 
     function renderPanels() {
@@ -1008,6 +1065,7 @@ sample water_sample {
         $("emptyState").style.display = "flex";
         $("tokensView").style.display = "none";
         $("syntaxView").style.display = "none";
+        $("semanticView").style.display = "none";
         $("derivationsView").style.display = "none";
         return;
       }
@@ -1015,8 +1073,10 @@ sample water_sample {
       $("emptyState").style.display = "none";
       $("tokensView").style.display = activeTab === "tokens" ? "flex" : "none";
       $("syntaxView").style.display = activeTab === "syntax" ? "flex" : "none";
+      $("semanticView").style.display = activeTab === "semantic" ? "flex" : "none";
       $("derivationsView").style.display = activeTab === "derivations" ? "flex" : "none";
 
+      if (activeTab === "semantic") renderSemanticView();
       if (activeTab === "tokens") renderTokensView();
       if (activeTab === "syntax") renderSyntaxView();
       if (activeTab === "derivations") renderDerivationsView();
@@ -1086,6 +1146,41 @@ sample water_sample {
       }).join("");
     }
     
+    function renderSemanticView() {
+      const s = currentSemantic;
+      $("semBlocked").style.display = s.ran ? "none" : "flex";
+      $("semContent").style.display = s.ran ? "flex" : "none";
+      if (!s.ran) return;
+
+      semRows = [...s.errors, ...s.warnings];
+      const ne = s.errors.length, nw = s.warnings.length;
+      const badge = $("semBadge");
+      badge.className = ne ? "err-badge" : (nw ? "warn-badge" : "ok-badge");
+      badge.textContent =
+        `${ne} ${ne === 1 ? "Error" : "Errors"} · ${nw} ${nw === 1 ? "Warning" : "Warnings"}`;
+
+      $("semDiagRows").innerHTML = semRows.length ? semRows.map((d, i) => {
+        const warn = d.severity === "warning";
+        const isHl = i === semHighlightIdx;
+        return `<tr style="${isHl ? "background:#fff6e8;" : ""}">
+          <td>${i + 1}</td>
+          <td>${d.line || 1}</td>
+          <td>${d.column || 1}</td>
+          <td class="${warn ? "sem-warn" : ""}" style="${warn ? "" : "color:#d9485f;"}white-space:normal;">
+            <b>${esc(d.code)}</b> ${esc(d.message)}
+            ${d.suggestion ? `<br><span style="color:#7c8d9e;">${esc(d.suggestion)}</span>` : ""}
+          </td>
+          <td><button type="button" class="highlight-btn ${isHl ? "active" : ""}" data-sem-idx="${i}">
+            ${isHl ? "Highlighted" : "Highlight"}</button></td>
+        </tr>`;
+      }).join("") : `<tr><td colspan="5">No semantic issues found.</td></tr>`;
+
+      $("semSymbolRows").innerHTML = s.symbols.map(y => `<tr>
+        <td>${esc(y.name)}</td><td>${esc(y.kind)}</td><td>${esc(y.type)}</td>
+        <td>${y.line}</td><td>${y.scope_depth}</td><td>${y.used ? "yes" : "no"}</td>
+      </tr>`).join("");
+    }
+
     function renderDerivationsView() {
       // Keep only rows for the selected direction.
       // Heading rows are unnecessary because the toggle
@@ -1322,6 +1417,9 @@ sample water_sample {
           ? data.derivations
           : [];
 
+        currentSemantic = data.semantic || NO_SEMANTIC;
+        semHighlightIdx = -1;
+
         // Explain why derivations may not be available.
         if (
           data.derivation_note &&
@@ -1337,6 +1435,7 @@ sample water_sample {
         currentTokens = [];
         currentSyntaxErrors = [];
         currentDerivations = [];
+        currentSemantic = NO_SEMANTIC;
 
         hasAnalyzed = false;
         renderPanels();
@@ -1355,6 +1454,7 @@ sample water_sample {
       $("fileName").textContent = name;
       hasAnalyzed = false;
       highlightedErrIdx = -1;
+      semHighlightIdx = -1;
       updateGutterAndStatus();
       renderPanels();
     }
@@ -1385,6 +1485,22 @@ sample water_sample {
 
     $("tabTokens").onclick = () => setTab("tokens");
     $("tabSyntax").onclick = () => setTab("syntax");
+    $("tabSemantic").onclick = () => setTab("semantic");
+
+    $("semDiagRows").addEventListener("click", e => {
+      const btn = e.target.closest("[data-sem-idx]");
+      if (!btn) return;
+      const idx = Number(btn.dataset.semIdx);
+      semHighlightIdx = semHighlightIdx === idx ? -1 : idx;
+      renderHighlightLayer();
+      renderSemanticView();
+    });
+
+    $("clearSemHighlightBtn").onclick = () => {
+      semHighlightIdx = -1;
+      renderHighlightLayer();
+      renderSemanticView();
+    };
     $("tabDerivations").onclick = () => setTab("derivations");
 
     
@@ -1476,6 +1592,7 @@ $("derivCloseDetail").onclick = () => {
     $("exportAllBtn").onclick = () => downloadJson({
       tokens: currentTokens,
       syntaxErrors: currentSyntaxErrors,
+      semantic: currentSemantic,
       derivations: currentDerivations
     }, "kemilang_analysis.json");
 
