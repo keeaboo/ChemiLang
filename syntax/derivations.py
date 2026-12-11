@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class DerivationStep:
-    """One expansion in a formal grammar derivation."""
+    """One formal grammar expansion."""
 
     number: int
     rule: str
@@ -14,34 +14,62 @@ class DerivationStep:
     replacement: tuple[str, ...]
     sentential_form: tuple[str, ...]
 
+    # Source lines associated with the expanded grammar node.
+    source_line: int | None = None
+    source_end_line: int | None = None
+
 
 def _label(node):
-    """Get a grammar symbol or lexer terminal name."""
     if node.token is not None:
         return node.token.type
-
     return node.symbol
 
 
 def _production_name(node):
-    """Identify the production selected by a grammar node."""
     if node.rule == "option":
         return (
             "option-present"
             if node.children
             else "option-epsilon"
         )
-
     return node.rule
 
 
-def derive(tree, direction="leftmost", max_steps=10000):
-    """
-    Generate every production expansion from a full parse tree.
+def _source_spans(tree):
+    """Calculate source line ranges for all grammar nodes."""
+    spans = {}
 
-    Each step replaces exactly one nonterminal.
-    Optional and repetition helpers explicitly expand to ε.
-    """
+    def visit(node):
+        if node.token is not None:
+            line = node.token.line
+            end_line = node.token.end_line or line
+            span = (line, end_line)
+
+        else:
+            children = [visit(child) for child in node.children]
+            known = [
+                item for item in children
+                if item[0] is not None
+            ]
+
+            if known:
+                span = (
+                    min(item[0] for item in known),
+                    max(item[1] for item in known),
+                )
+            else:
+                # An epsilon expansion has no source tokens.
+                span = (None, None)
+
+        spans[id(node)] = span
+        return span
+
+    visit(tree)
+    return spans
+
+
+def derive(tree, direction="leftmost", max_steps=10000):
+    """Generate every leftmost or rightmost grammar expansion."""
 
     if direction not in ("leftmost", "rightmost"):
         raise ValueError(
@@ -56,7 +84,9 @@ def derive(tree, direction="leftmost", max_steps=10000):
     if max_steps < 1:
         raise ValueError("max_steps must be positive")
 
-    # A sentential form starts with the grammar's start symbol.
+    spans = _source_spans(tree)
+    start_line, end_line = spans[id(tree)]
+
     sequence = [tree]
 
     yield DerivationStep(
@@ -65,19 +95,19 @@ def derive(tree, direction="leftmost", max_steps=10000):
         expanded=None,
         replacement=(),
         sentential_form=("<program>",),
+        source_line=start_line,
+        source_end_line=end_line,
     )
 
     count = 0
 
     while True:
-        # Identify all remaining nonterminal positions.
         open_positions = [
             index
             for index, node in enumerate(sequence)
             if node.token is None
         ]
 
-        # Only terminals remain: the derivation is complete.
         if not open_positions:
             return
 
@@ -87,19 +117,18 @@ def derive(tree, direction="leftmost", max_steps=10000):
                 "Use a smaller program or raise the limit."
             )
 
-        # Choose exactly one nonterminal.
-        if direction == "leftmost":
-            index = open_positions[0]
-        else:
-            index = open_positions[-1]
+        index = (
+            open_positions[0]
+            if direction == "leftmost"
+            else open_positions[-1]
+        )
 
         node = sequence[index]
         children = node.children
 
-        # Apply the chosen production.
-        # An empty child list represents ε.
-        sequence[index:index + 1] = children
+        source_line, source_end_line = spans[id(node)]
 
+        sequence[index:index + 1] = children
         count += 1
 
         yield DerivationStep(
@@ -112,6 +141,8 @@ def derive(tree, direction="leftmost", max_steps=10000):
             sentential_form=tuple(
                 _label(item) for item in sequence
             ),
+            source_line=source_line,
+            source_end_line=source_end_line,
         )
 
 
@@ -146,7 +177,7 @@ def format_derivation(steps):
 
 
 def terminal_tokens(tree):
-    """Yield the original lexer tokens in parse-tree order."""
+    """Yield original lexer tokens in parse-tree order."""
     if tree.token is not None:
         yield tree.token
     else:

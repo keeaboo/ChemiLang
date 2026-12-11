@@ -15,13 +15,16 @@ MAX_DERIVATION_TOKENS = 180
 MAX_DERIVATION_STEPS = 3_000
 
 
+
 def _derivation_rows(tree, direction):
-    """Prepare formal derivation steps for the existing HTML table."""
+    """Prepare derivation rows with source lines and step details."""
 
     rows = [{
         "line": "—",
+        "step": None,
         "text": f"{direction.upper()} DERIVATION",
         "direction": direction,
+        "is_heading": True,
     }]
 
     for step in derive(
@@ -29,9 +32,18 @@ def _derivation_rows(tree, direction):
         direction=direction,
         max_steps=MAX_DERIVATION_STEPS,
     ):
-        if step.number == 0:
-            description = "<program>"
+        if step.source_line is None:
+            source_span = "—"
+        elif step.source_line == step.source_end_line:
+            source_span = str(step.source_line)
+        else:
+            source_span = (
+                f"{step.source_line}–{step.source_end_line}"
+            )
 
+        if step.number == 0:
+            compact_text = "<program>"
+            description = "<program>"
         else:
             replacement = (
                 " ".join(step.replacement)
@@ -45,22 +57,29 @@ def _derivation_rows(tree, direction):
                 else "ε"
             )
 
-            description = (
+            compact_text = (
                 f"[{step.rule}] "
-                f"{step.expanded} → {replacement} "
-                f"⇒ {sentential_form}"
+                f"{step.expanded} → {replacement}"
+            )
+
+            description = (
+                f"{compact_text} ⇒ {sentential_form}"
             )
 
         rows.append({
-            "line": str(step.number),
-            "text": description,
+            "step": step.number,
+            "line": source_span,
+            "source_span": source_span,
+            "source_line": step.source_line,
+            "source_end_line": step.source_end_line,
             "direction": direction,
             "rule": step.rule,
+            "text": description,
+            "compact_text": compact_text,
             "sentential_form": list(step.sentential_form),
         })
 
     return rows
-
 
 def _frontend_errors(errors):
     """Use the column names expected by the HTML interface."""
