@@ -1,5 +1,5 @@
 
-"""Panic-mode syntax error recovery for KemiLang."""
+"""Panic-mode recovery for KemiLang lexical and syntax errors."""
 
 from .parser_core import Parser, DECLARATION_TYPES
 from .statement_rules import CHANGE_TYPES, PROPERTY_TYPES
@@ -21,29 +21,90 @@ STATEMENT_STARTS = set(DECLARATION_TYPES) | set(CHANGE_TYPES) | {
 
 
 class RecoveringParser(Parser):
-    """Continue syntax checking after recoverable errors."""
+    """Collect errors while continuing to later statements."""
 
     def __init__(self, tokens, filename="untitled.kemi"):
         super().__init__(tokens, filename)
         self.diagnostics = []
+        self._statement_columns = []
+
+    def parse_statement(self):
+        """Remember indentation for possible brace recovery."""
+        self._statement_columns.append(self.stream.peek().col)
+
+        try:
+            return super().parse_statement()
+        finally:
+            self._statement_columns.pop()
 
     def _record_error(self, failure):
-        """Save an error rather than immediately stopping."""
-        self.diagnostics.append(failure.diagnostic)
+        """Avoid duplicate syntax messages for lexical ERROR tokens."""
+        if self.current() != "ERROR":
+            self.diagnostics.append(failure.diagnostic)
+
+    def _missing_brace(self, context):
+        """Report a closing brace without consuming another token."""
+        try:
+            self.take("RBRACE_DL", context=context)
+        except SyntaxFailure as failure:
+            self._record_error(failure)
+
+    def _has_plausible_closing_brace(self, opening, owner_col):
+        """
+        Look ahead for a closing brace at the current level.
+
+        Indentation is a recovery clue, not a grammar rule.
+        """
+        depth = 0
+
+        for token in self.stream.tokens[self.stream.index:]:
+            if token.type == "LBRACE_DL":
+                depth += 1
+
+            elif token.type == "RBRACE_DL":
+                if depth > 0:
+                    depth -= 1
+                else:
+                    return (
+                        token.line == opening.line
+                        or token.col >= owner_col
+                    )
+
+        return False
+
+    def _looks_like_missing_brace(
+        self, opening, owner_col, body_indented, scope
+    ):
+        token = self.stream.peek()
+
+        # These keywords require a previously closed block.
+        if scope == "block" and token.type in (
+            "OTHWS_COND", "UNT_LOOP"
+        ):
+            return True
+
+        # For later statements, use a conservative dedent clue.
+        if not body_indented:
+            return False
+
+        if token.type not in STATEMENT_STARTS:
+            return False
+
+        if token.line <= opening.line:
+            return False
+
+        if token.col > owner_col:
+            return False
+
+        return not self._has_plausible_closing_brace(
+            opening, owner_col
+        )
 
     def _synchronize(self, start_index, scope="program"):
-        """
-        Skip damaged tokens until a safe parsing boundary.
-
-        Boundaries include:
-        - a semicolon
-        - the next statement keyword
-        - the next sample property
-        - a closing brace belonging to the current scope
-        """
+        """Skip damaged tokens until parsing can safely resume."""
 
         starts = (
-            set(PROPERTY_TYPES)
+            set(PROPERTY_TYPES) | STATEMENT_STARTS
             if scope == "sample"
             else STATEMENT_STARTS
         )
@@ -53,7 +114,6 @@ class RecoveringParser(Parser):
         while not self.stream.at_end():
             kind = self.current()
 
-            # Skip braces belonging to a damaged nested structure.
             if kind == "LBRACE_DL":
                 nested_braces += 1
                 self.stream.advance()
@@ -66,30 +126,102 @@ class RecoveringParser(Parser):
                     continue
 
                 if scope in ("block", "sample"):
-                    # Leave the closing brace for its owner.
                     return
 
-                # An unmatched top-level brace is skipped.
                 self.stream.advance()
                 return
 
             if nested_braces == 0:
-                # An earlier statement may have omitted its semicolon.
-                # Preserve the next statement or sample field.
+                # Preserve structural keywords for brace recovery.
+                if (
+                    scope == "block"
+                    and kind in ("OTHWS_COND", "UNT_LOOP")
+                ):
+                    return
+
+                # Stop before the next recognizable statement.
                 if (
                     kind in starts
                     and self.stream.index > start_index
                 ):
                     return
 
-                # End of a damaged statement.
                 if kind == "SEMICOL_DL":
                     self.stream.advance()
                     return
 
             self.stream.advance()
 
-    # R1: recover between top-level statements
+    def _parse_scope(self, opening, scope, parse_item):
+        """
+        Parse statements or sample fields until the scope closes.
+
+        Returns (items, closing_brace). The closing brace is None
+        if recovery detected that it was missing.
+        """
+        opener = opening.token
+        owner_col = (
+            self._statement_columns[-1]
+            if self._statement_columns
+            else opener.col
+        )
+
+        body_indented = False
+        items = []
+
+        while self.current() not in ("RBRACE_DL", "EOF"):
+            token = self.stream.peek()
+
+            if self._looks_like_missing_brace(
+                opener, owner_col, body_indented, scope
+            ):
+                context = (
+                    "block"
+                    if scope == "block"
+                    else "sample declaration"
+                )
+                self._missing_brace(context)
+                return items, None
+
+            if (
+                token.line > opener.line
+                and token.col > owner_col
+            ):
+                body_indented = True
+
+            start_index = self.stream.index
+
+            try:
+                items.append([parse_item()])
+            except SyntaxFailure as failure:
+                self._record_error(failure)
+                self._synchronize(start_index, scope)
+
+        context = (
+            "block"
+            if scope == "block"
+            else "sample declaration"
+        )
+
+        # A lower-indented brace may belong to an outer scope.
+        if self.current() == "RBRACE_DL":
+            closer = self.stream.peek()
+
+            belongs_to_outer = (
+                closer.line > opener.line
+                and closer.col < owner_col
+            )
+
+            if not belongs_to_outer:
+                return items, self.take(
+                    "RBRACE_DL",
+                    context=context,
+                )
+
+        self._missing_brace(context)
+        return items, None
+
+    # R1: complete program with recovery
     def parse_program(self):
         statements = []
 
@@ -97,12 +229,11 @@ class RecoveringParser(Parser):
             start_index = self.stream.index
 
             try:
-                statement = self.parse_statement()
-                statements.append([statement])
-
+                statements.append([
+                    self.parse_statement()
+                ])
             except SyntaxFailure as failure:
                 self._record_error(failure)
-
                 self._synchronize(
                     start_index,
                     scope="program",
@@ -113,43 +244,30 @@ class RecoveringParser(Parser):
             repetition("R1.statements", statements),
         )
 
-    # R3: recover inside brace-enclosed blocks
+    # R3: brace-enclosed block with recovery
     def parse_block(self):
         opening = self.take(
             "LBRACE_DL",
             context="block",
         )
 
-        statements = []
-
-        while self.current() not in ("RBRACE_DL", "EOF"):
-            start_index = self.stream.index
-
-            try:
-                statement = self.parse_statement()
-                statements.append([statement])
-
-            except SyntaxFailure as failure:
-                self._record_error(failure)
-
-                self._synchronize(
-                    start_index,
-                    scope="block",
-                )
-
-        closing = self.take(
-            "RBRACE_DL",
-            context="block",
+        statements, closing = self._parse_scope(
+            opening,
+            "block",
+            self.parse_statement,
         )
 
-        return branch(
-            "block", "R3",
+        children = [
             opening,
             repetition("R3.statements", statements),
-            closing,
-        )
+        ]
 
-    # R6: recover between sample fields
+        if closing is not None:
+            children.append(closing)
+
+        return branch("block", "R3", *children)
+
+    # R6: sample declaration with recovery
     def parse_sample_stmt(self):
         keyword = self.take("SAMPLE_DECL")
         name = self.take(
@@ -161,33 +279,20 @@ class RecoveringParser(Parser):
             context="sample declaration",
         )
 
-        fields = []
-
-        while self.current() not in ("RBRACE_DL", "EOF"):
-            start_index = self.stream.index
-
-            try:
-                field = self.parse_sample_field()
-                fields.append([field])
-
-            except SyntaxFailure as failure:
-                self._record_error(failure)
-
-                self._synchronize(
-                    start_index,
-                    scope="sample",
-                )
-
-        closing = self.take(
-            "RBRACE_DL",
-            context="sample declaration",
+        fields, closing = self._parse_scope(
+            opening,
+            "sample",
+            self.parse_sample_field,
         )
 
-        return branch(
-            "sample_stmt", "R6",
+        children = [
             keyword,
             name,
             opening,
             repetition("R6.sample_fields", fields),
-            closing,
-        )
+        ]
+
+        if closing is not None:
+            children.append(closing)
+
+        return branch("sample_stmt", "R6", *children)

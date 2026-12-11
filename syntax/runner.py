@@ -101,18 +101,19 @@ class AnalysisResult:
         }
 
 
+
 def analyze(
     source,
     filename="untitled.kemi",
     include_derivations=False,
     max_derivation_steps=10000,
 ):
-    """Run the complete KemiLang analysis pipeline."""
+    """Run lexical and syntax checks, collecting both error types."""
 
     if not isinstance(source, str):
         raise TypeError("Source code must be a string.")
 
-    # 1. Lexical analysis
+    # 1. Lexical analysis always scans the whole source.
     lexer = Lexer(source)
     lexer.tokenize()
 
@@ -122,59 +123,66 @@ def analyze(
         if token.type != "EOF"
     ]
 
-    # 2. Stop if lexical errors exist.
-    if lexer.errors:
-        return AnalysisResult(
-            ok=False,
-            stage="lexical",
-            tokens=tokens,
-            errors=[
-                _lexical_error(error, filename)
-                for error in lexer.errors
-            ],
-        )
+    lexical_errors = [
+        _lexical_error(error, filename)
+        for error in lexer.errors
+    ]
 
-    # 3. Syntax analysis with error recovery
+    # 2. Continue into syntax analysis even if lexical
+    # errors exist. RecoveringParser handles ERROR tokens.
+    parser = RecoveringParser(
+        lexer.parser_stream(),
+        filename=filename,
+    )
+
+    tree = None
+    unrecoverable_errors = []
+
     try:
-        parser = RecoveringParser(
-            lexer.parser_stream(),
-            filename=filename,
-        )
-
         tree = parser.parse()
 
     except SyntaxFailure as failure:
-        # Fallback for an unrecoverable syntax error.
-        errors = [
-            diagnostic.to_dict()
-            for diagnostic in parser.diagnostics
-        ]
+        unrecoverable_errors.append(
+            failure.diagnostic.to_dict()
+        )
 
-        errors.append(failure.diagnostic.to_dict())
+    # 3. Collect all syntax diagnostics.
+    syntax_errors = [
+        diagnostic.to_dict()
+        for diagnostic in parser.diagnostics
+    ]
+
+    syntax_errors.extend(unrecoverable_errors)
+
+    # 4. Combine and sort errors by source position.
+    all_errors = sorted(
+        lexical_errors + syntax_errors,
+        key=lambda error: (
+            error["start_offset"],
+            0 if error["phase"] == "lexical" else 1,
+        ),
+    )
+
+    # 5. Return all detected errors without generating
+    # a misleading complete AST or formal derivation.
+    if all_errors:
+        if lexical_errors and syntax_errors:
+            stage = "mixed"
+        elif lexical_errors:
+            stage = "lexical"
+        else:
+            stage = "syntax"
 
         return AnalysisResult(
             ok=False,
-            stage="syntax",
+            stage=stage,
             tokens=tokens,
-            errors=errors,
+            errors=all_errors,
         )
 
-    # Report all recovered errors together.
-    if parser.diagnostics:
-        return AnalysisResult(
-            ok=False,
-            stage="syntax",
-            tokens=tokens,
-            errors=[
-                diagnostic.to_dict()
-                for diagnostic in parser.diagnostics
-            ],
-        )
-
-    # 4. Convert the grammar parse tree into Louise's AST.
+    # 6. Only a completely valid program reaches this point.
     ast = to_ast(tree)
 
-    # 5. Generate derivations only when requested.
     leftmost = None
     rightmost = None
 
@@ -195,7 +203,6 @@ def analyze(
             )
         )
 
-    # 6. Return the completed result.
     return AnalysisResult(
         ok=True,
         stage="complete",
