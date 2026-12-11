@@ -6,6 +6,7 @@ from dataclasses import asdict, dataclass, fields, is_dataclass
 from lexer import Lexer
 
 from .parser_core import Parser
+from .recovery import RecoveringParser
 from .ast_adapter import to_ast
 from .derivations import derive
 from .diagnostics import SyntaxFailure
@@ -133,9 +134,9 @@ def analyze(
             ],
         )
 
-    # 3. Syntax analysis
+    # 3. Syntax analysis with error recovery
     try:
-        parser = Parser(
+        parser = RecoveringParser(
             lexer.parser_stream(),
             filename=filename,
         )
@@ -143,11 +144,31 @@ def analyze(
         tree = parser.parse()
 
     except SyntaxFailure as failure:
+        # Fallback for an unrecoverable syntax error.
+        errors = [
+            diagnostic.to_dict()
+            for diagnostic in parser.diagnostics
+        ]
+
+        errors.append(failure.diagnostic.to_dict())
+
         return AnalysisResult(
             ok=False,
             stage="syntax",
             tokens=tokens,
-            errors=[failure.diagnostic.to_dict()],
+            errors=errors,
+        )
+
+    # Report all recovered errors together.
+    if parser.diagnostics:
+        return AnalysisResult(
+            ok=False,
+            stage="syntax",
+            tokens=tokens,
+            errors=[
+                diagnostic.to_dict()
+                for diagnostic in parser.diagnostics
+            ],
         )
 
     # 4. Convert the grammar parse tree into Louise's AST.
